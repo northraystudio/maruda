@@ -224,7 +224,8 @@ jobs:
           # Explicit, so the agent is confined to this job's `permissions:` (contents: read).
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # Keeps the API key out of every subprocess the agent starts (tests included).
-          settings: '{"env": {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}}'
+          # Also denies edits to git's own files, the plugin and the frozen input.
+          settings: '{"env": {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}, "permissions": {"deny": ["Edit(.git/**)", "Edit(.maruda-plugin/**)", "Edit(.maruda-auto/in/**)"]}}'
           claude_args: |
             --model ${{ env.MARUDA_AUTO_MODEL }}
             --plugin-dir .maruda-plugin
@@ -270,15 +271,23 @@ jobs:
           echo "$AGENT_OUTCOME" >"$out/agent-outcome"
 
           # The change is the difference between the frozen base and the working tree,
-          # as ONE patch. History is not carried over. No hooks, no external diff or textconv:
-          # the agent could have written git configuration.
+          # as ONE patch. History is not carried over.
+          #
+          # The agent's checkout is not trusted to compute it: its .git may hold
+          # configuration the agent wrote (filters, hooks, an external diff). So the
+          # work tree is copied over a fresh clone — a clone takes objects, never
+          # config or hooks — and git runs there with no system or user config.
           has_patch=false
           if [[ "$verdict" == "eligible" && "$AGENT_OUTCOME" == "success" && -f "$out/pr-body.md" && ! -f "$out/failure.md" ]]; then
-            g() { git -c core.hooksPath=/dev/null -c core.fsmonitor= -c diff.external= "$@"; }
-            g reset -q "$BASE_SHA"
-            g add -A -- . ':(exclude).maruda-auto' ':(exclude).maruda-plugin'
+            export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+            pristine="$RUNNER_TEMP/maruda-auto-pristine"
+            git -c core.hooksPath=/dev/null clone -q --no-hardlinks --no-checkout "$GITHUB_WORKSPACE" "$pristine"
+            g() { git -C "$pristine" -c core.hooksPath=/dev/null -c core.fsmonitor= -c core.attributesFile=/dev/null "$@"; }
+            g checkout -q --detach "$BASE_SHA"
+            rsync -a --delete --exclude='/.git' --exclude='/.maruda-auto' --exclude='/.maruda-plugin' "$GITHUB_WORKSPACE"/ "$pristine"/
+            g add -A -- .
             g diff --cached --binary --no-renames --no-ext-diff --no-textconv "$BASE_SHA" -- >"$out/change.patch"
-            if [[ -s "$out/change.patch" ]]; then has_patch=true; else rm -f "$out/change.patch"; fi
+            [[ -s "$out/change.patch" ]] && has_patch=true
           fi
           echo "verdict=$verdict" >>"$GITHUB_OUTPUT"
           echo "has_patch=$has_patch" >>"$GITHUB_OUTPUT"
@@ -452,6 +461,10 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/maruda-auto-out"
+          # Agent-written text is published with a token that can write. Break every
+          # "#123" and "@name" with a zero-width space so it cannot close another
+          # Issue or notify anyone: the only closing reference is the one written here.
+          neutralise() { sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' "$1"; }
           echo "stage=push" >>"$GITHUB_OUTPUT"
           # No force: if the branch appeared meanwhile, this fails and nothing is overwritten.
           git -c core.hooksPath=/dev/null push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
@@ -469,7 +482,8 @@ jobs:
             printf -- '- Tests: run again by a job with no agent and no secrets — passed\n'
             printf -- '- One commit, built by the workflow from the verified tree\n\n'
             printf '## Reported by the agent (not evidence — read it as a claim)\n\n'
-            cat "$out/pr-body.md"
+            printf 'Issue references and mentions in this section are deliberately broken.\n\n'
+            neutralise "$out/pr-body.md"
           } >"$RUNNER_TEMP/pr-body.md"
           url="$(gh pr create --repo "$REPO" --base "$MARUDA_AUTO_BASE_BRANCH" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md" --label auto)"
           echo "url=$url" >>"$GITHUB_OUTPUT"
@@ -478,7 +492,7 @@ jobs:
           {
             printf 'Auto-Factory が PR を作成しました: %s\n\n' "$url"
             printf 'このプランは人が承認したものではありません。条件を満たしたため、ワークフローが自動で進めました。レビューとマージは人が行ってください。\n\n'
-            if [[ -f "$out/plan.md" ]]; then cat "$out/plan.md"; fi
+            if [[ -f "$out/plan.md" ]]; then neutralise "$out/plan.md"; fi
             printf '\n\n---\n<!-- gh-issue-planner:auto-approved -->\n*Posted by the maruda Auto-Factory workflow as a record. Run: %s*\n' "$RUN_URL"
           } >"$RUNNER_TEMP/issue-comment.md"
           gh issue comment "$ISSUE" --repo "$REPO" --body-file "$RUNNER_TEMP/issue-comment.md" >/dev/null
@@ -525,8 +539,12 @@ jobs:
           set -euo pipefail
           a="$RUNNER_TEMP/artifacts"
           body="$RUNNER_TEMP/report.md"
-          attach() { # $1 heading, $2 file — quoted as data, size-capped
-            if [[ -s "$2" && ! -L "$2" ]]; then printf '\n<details><summary>%s</summary>\n\n' "$1"; head -c 12000 "$2"; printf '\n\n</details>\n'; fi
+          attach() { # $1 heading, $2 file — quoted as data, size-capped, references and mentions broken
+            if [[ -s "$2" && ! -L "$2" ]]; then
+              printf '\n<details><summary>%s</summary>\n\n' "$1"
+              head -c 12000 "$2" | sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g'
+              printf '\n\n</details>\n'
+            fi
           }
           {
             printf 'Auto-Factory はこの Issue を PR まで進めませんでした。**人間の承認が必要です。**\n\n'

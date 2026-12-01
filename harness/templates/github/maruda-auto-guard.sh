@@ -63,6 +63,10 @@ protected_reason() {
     .semgrep/* | */.semgrep/*) echo "scanner rules (.semgrep/)"; return ;;
     .husky/* | */.husky/* | .githooks/* | */.githooks/*) echo "git hooks"; return ;;
     migrations/* | */migrations/*) echo "data migration (migrations/)"; return ;;
+    .circleci/* | */.circleci/* | .buildkite/* | */.buildkite/* | .gitlab/* | */.gitlab/* | .devcontainer/* | */.devcontainer/*)
+      echo "CI or build environment of another system"; return ;;
+    .cargo/* | */.cargo/* | .yarn/* | */.yarn/* | .bundle/* | */.bundle/*)
+      echo "package manager configuration directory"; return ;;
   esac
   case "$base" in
     claude.md | agents.md) echo "agent instructions ($base)"; return ;;
@@ -76,6 +80,20 @@ protected_reason() {
     dockerfile | dockerfile.* | *.dockerfile | docker-compose*.yml | docker-compose*.yaml | compose.yml | compose.yaml)
       echo "container build or runtime definition ($base)"; return ;;
     .env | .env.*) echo "environment file ($base)"; return ;;
+    # Where packages come from, and which tool versions run them.
+    .npmrc | .yarnrc | .yarnrc.yml | .pnpmfile.cjs | pnpmfile.cjs | pip.conf | .pypirc | uv.toml | bunfig.toml | nuget.config | \
+      .tool-versions | mise.toml | .mise.toml | .nvmrc | .node-version | .python-version | .ruby-version | rust-toolchain | rust-toolchain.toml | go.env)
+      echo "package source or toolchain version ($base)"; return ;;
+    # What the build and the task runner execute.
+    makefile | gnumakefile | *.mk | justfile | taskfile.yml | taskfile.yaml | rakefile | build.gradle | build.gradle.kts | pom.xml | \
+      .gitlab-ci.yml | jenkinsfile | .travis.yml | azure-pipelines.yml | bitbucket-pipelines.yml | cloudbuild.yaml | cloudbuild.yml)
+      echo "build or CI definition ($base)"; return ;;
+    # The checks themselves: what lint, the type checker and the test runner are told to do.
+    tsconfig.json | tsconfig.*.json | jsconfig.json | eslint.config.* | .eslintrc | .eslintrc.* | .eslintignore | .prettierrc | .prettierrc.* | .prettierignore | \
+      biome.json | biome.jsonc | jest.config.* | vitest.config.* | vite.config.* | playwright.config.* | .mocharc | .mocharc.* | .nycrc | .nycrc.* | .c8rc | .c8rc.* | \
+      pytest.ini | tox.ini | noxfile.py | conftest.py | .coveragerc | mypy.ini | .mypy.ini | ruff.toml | .ruff.toml | .flake8 | .pylintrc | pyrightconfig.json | \
+      .golangci.yml | .golangci.yaml | .golangci.toml | .editorconfig | .rubocop.yml | phpunit.xml | phpunit.xml.dist | phpstan.neon | codecov.yml | .codecov.yml | sonar-project.properties)
+      echo "lint, type-check, test or coverage configuration ($base)"; return ;;
   esac
   local word
   for word in auth login payment billing security crypto secret; do
