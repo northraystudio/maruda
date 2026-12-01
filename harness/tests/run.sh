@@ -511,6 +511,111 @@ check "legacy: maruda-cycle.md installed"  "[[ -f '$LG/.claude/rules/maruda-cycl
 check "legacy: old file left untouched"    "grep -q 'old cycle rule' '$LG/.claude/rules/dev-skills-cycle.md'"
 check "legacy: deletion is reported"       "grep -q 'legacy dev-skills-cycle.md still present' '$WORK/legacyrule.out'"
 
+# ── 12. Auto-Factory guard (index vs base) ───
+# The guard is the enforcement behind Auto-Factory: every limit it claims must
+# be shown to refuse, and a change inside the limits must be shown to pass.
+GUARD="$ROOT/harness/templates/github/maruda-auto-guard.sh"
+GBASE="$WORK/guard-base"
+gitq() { git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
+mkdir -p "$GBASE/src" "$GBASE/docs"
+(
+  cd "$GBASE" && git init -q -b main .
+  printf 'hello\n' >README.md
+  printf 'one\ntwo\n' >src/a.txt
+  printf '#!/bin/sh\necho hi\n' >src/run.sh && chmod +x src/run.sh
+  printf 'guide\n' >docs/guide.md
+  ln -s README.md docs/link
+  gitq add -A && gitq commit -q -m base
+)
+mkbin()  { printf 'a\000b\000c' >"$1"; }                          # real NUL bytes
+mkwide() { head -c 60000 /dev/zero | tr '\000' 'x' >"$1"; }          # one 60 kB line of text
+gcase() { # $1 description, $2 expected exit (0|1), $3 commands run inside a copy of the base repo,
+          # [$4 env assignments], [$5 a pattern the guard's output must contain — the refusal must be for THIS reason]
+  local dir="$WORK/guard-$((PASS + FAIL))" rc=0
+  cp -R "$GBASE" "$dir"
+  ( cd "$dir" && eval "$3" && git add -A ) >/dev/null 2>&1 || { bad "$1 (fixture setup failed)"; return; }
+  ( cd "$dir" && env ${4:-} bash "$GUARD" HEAD ) >"$dir.out" 2>&1 || rc=$?
+  if [[ "$rc" != "$2" ]]; then bad "$1 (exit $rc, wanted $2: $(tail -1 "$dir.out"))"
+  elif [[ -n "${5:-}" ]] && ! grep -qE -- "$5" "$dir.out"; then bad "$1 (right exit, wrong reason: $(head -1 "$dir.out"))"
+  else ok "$1"; fi
+}
+gcase "guard: a small text change passes"              0 "printf 'three\n' >>src/a.txt; printf 'more\n' >>docs/guide.md"
+gcase "guard: a new regular file passes"               0 "printf 'new\n' >src/b.txt"
+gcase "guard: deleting a regular file passes"          0 "rm src/a.txt"
+gcase "guard: editing an existing executable passes"   0 "printf 'echo more\n' >>src/run.sh"
+gcase "guard: an empty change is refused"              1 "true"
+gcase "guard: too many files is refused"               1 "for i in 1 2 3 4 5 6; do printf 'x\n' >src/f\$i.txt; done" "" "6 files changed"
+gcase "guard: exactly the file limit passes"           0 "for i in 1 2 3 4 5; do printf 'x\n' >src/f\$i.txt; done"
+gcase "guard: too many lines is refused"               1 "for i in \$(seq 1 201); do echo line\$i; done >src/big.txt" "" "201 lines added or deleted"
+gcase "guard: exactly the line limit passes"           0 "for i in \$(seq 1 200); do echo line\$i; done >src/big.txt"
+gcase "guard: one enormous line is refused"            1 "mkwide src/wide.txt" "" "the patch is [0-9]+ bytes"
+gcase "guard: binary content is refused"               1 "mkbin src/blob.dat" "" "binary content"
+gcase "guard: a new symlink is refused"                1 "ln -s a.txt src/alias" "" "mode 120000"
+gcase "guard: deleting a symlink is refused"           1 "rm docs/link"
+gcase "guard: a new executable is refused"             1 "printf '#!/bin/sh\n' >src/new.sh && chmod +x src/new.sh"
+gcase "guard: an exec-bit change is refused"           1 "chmod +x src/a.txt" "" "file mode changed"
+gcase "guard: a submodule entry is refused"            1 "mkdir -p vendor/lib && ( cd vendor/lib && git init -q -b main . && printf 'x\n' >f && gitq add -A && gitq commit -q -m sub )" "" "mode 160000"
+gcase "guard: .github/ is protected"                   1 "mkdir -p .github/workflows && printf 'on: push\n' >.github/workflows/x.yml"
+gcase "guard: .claude/ is protected"                   1 "mkdir -p .claude/rules && printf 'x\n' >.claude/rules/r.md"
+gcase "guard: CLAUDE.md is protected"                  1 "printf 'x\n' >CLAUDE.md"
+gcase "guard: a nested CLAUDE.md is protected"         1 "printf 'x\n' >src/CLAUDE.md"
+gcase "guard: package.json is protected"               1 "printf '{}\n' >package.json"
+gcase "guard: a lockfile is protected"                 1 "printf 'x\n' >pnpm-lock.yaml"
+gcase "guard: requirements*.txt is protected"          1 "printf 'x\n' >requirements-dev.txt"
+gcase "guard: .gitattributes is protected"             1 "printf '* text\n' >.gitattributes"
+gcase "guard: a Dockerfile is protected"               1 "printf 'FROM scratch\n' >Dockerfile"
+gcase "guard: migrations/ is protected"                1 "mkdir -p db/migrations && printf 'x\n' >db/migrations/001.sql"
+gcase "guard: .env files are protected"                1 "printf 'A=1\n' >.env.local"
+gcase "guard: an auth path is protected"               1 "mkdir -p src/auth && printf 'x\n' >src/auth/session.txt"
+gcase "guard: protected names ignore case"             1 "mkdir -p src/Billing && printf 'x\n' >src/Billing/Invoice.txt"
+gcase "guard: renaming into a protected name is refused"  1 "git mv src/a.txt src/login_a.txt" "" "login_a.txt: protected"
+gcase "guard: renaming out of a protected dir is refused" 1 "mkdir -p src/auth && printf 'x\n' >src/auth/k.txt && git add -A && gitq commit -q -m seed && git mv src/auth/k.txt src/k.txt" "" "src/auth/k.txt: protected"
+gcase "guard: a project pattern protects a path"       1 "mkdir -p infra && printf 'x\n' >infra/main.tf" "MARUDA_AUTO_EXTRA_PROTECTED=infra/*"
+gcase "guard: the same path passes without the pattern" 0 "mkdir -p infra && printf 'x\n' >infra/main.tf"
+gcase "guard: a raised file limit is honoured"         0 "for i in 1 2 3 4 5 6; do printf 'x\n' >src/f\$i.txt; done" "MARUDA_AUTO_MAX_FILES=6"
+check "guard: usage error without a base"              "! bash '$GUARD' >/dev/null 2>&1"
+check "guard: an unknown base commit is a usage error" "( cd '$GBASE' && bash '$GUARD' 0000000000000000000000000000000000000000 >/dev/null 2>&1; [[ \$? -eq 2 ]] )"
+check "guard: a non-numeric limit is a usage error"    "( cd '$GBASE' && MARUDA_AUTO_MAX_FILES=many bash '$GUARD' HEAD >/dev/null 2>&1; [[ \$? -eq 2 ]] )"
+check "guard: every refusal is explained"              "grep -q '^guard: .*protected' '$WORK'/guard-*.out"
+
+# ── 13. Auto-Factory workflow template (static contract) ───
+AUTO_TPL="$ROOT/harness/templates/github/maruda-auto.yml"
+# The job that runs the agent, cut out of the template by its two banner comments.
+auto_job() { awk -v from="── $1 ──" -v to="── $2 ──" 'index($0, from) {on=1} index($0, to) {on=0} on' "$AUTO_TPL"; }
+check "auto: the only trigger is issues.labeled"          "[[ \"\$(awk '/^on:/{f=1;next} /^[a-z#]/{f=0} f' '$AUTO_TPL' | tr -d ' \n')\" == 'issues:types:[labeled]' ]]"
+check "auto: no comment, schedule or dispatch trigger"    "! grep -qE '^[[:space:]]*(issue_comment|schedule|workflow_dispatch|pull_request_target|workflow_run):' '$AUTO_TPL'"
+check "auto: top-level permissions are empty"             "grep -qxF 'permissions: {}' '$AUTO_TPL'"
+check "auto: every job requires the auto label via gate"  "grep -qF \"if: github.event.label.name == 'auto'\" '$AUTO_TPL'"
+check "auto: the agent job has contents: read only"       "[[ \"\$(auto_job implement verify | awk '/^    permissions:/{f=1;next} f && /^      [a-z-]+:/{print; next} f{exit}' | tr -d ' ')\" == 'contents:read' ]]"
+check "auto: the agent job never sees the App key"        "! auto_job implement verify | grep -q 'MARUDA_AUTO_APP_PRIVATE_KEY'"
+check "auto: the verify job references no secret"         "! auto_job verify publish | grep -q 'secrets\\.'"
+check "auto: only publish mints the App token"            "[[ \$(grep -c 'create-github-app-token@' '$AUTO_TPL') -eq 1 ]] && auto_job publish report | grep -q 'create-github-app-token@'"
+check "auto: the agent runs only in implement"            "[[ \$(grep -c 'claude-code-action@' '$AUTO_TPL') -eq 1 ]] && auto_job implement verify | grep -q 'claude-code-action@'"
+check "auto: every action is pinned to a commit SHA"      "! grep -E '^[[:space:]]*(- )?uses:' '$AUTO_TPL' | grep -vqE 'uses: [A-Za-z0-9_./-]+@[0-9a-f]{40} # v[0-9]'"
+check "auto: the agent is confined to the job token"      "auto_job implement verify | grep -qF 'github_token: \${{ secrets.GITHUB_TOKEN }}'"
+check "auto: the API key is scrubbed from subprocesses"   "auto_job implement verify | grep -qF 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB'"
+check "auto: unlisted commands are denied, not asked"     "auto_job implement verify | grep -qF -- '--permission-mode dontAsk'"
+check "auto: network tools are removed from the agent"    "auto_job implement verify | grep -q -- '--disallowedTools \"WebFetch,WebSearch'"
+check "auto: turns and spend are capped"                  "auto_job implement verify | grep -q -- '--max-turns' && auto_job implement verify | grep -q -- '--max-budget-usd'"
+check "auto: limits are set once, in the top-level env"   "[[ \$(grep -cE '^[[:space:]]+MARUDA_AUTO_MAX_(FILES|LINES|PATCH_BYTES): ' '$AUTO_TPL') -eq 3 ]]"
+check "auto: nothing from the Issue is in the prompt"     "! awk '/^          prompt: \\|/{f=1;next} f && /^      - name:/{f=0} f' '$AUTO_TPL' | grep -q 'github\\.event\\.issue'"
+check "auto: issue text reaches scripts only through env" "! grep -E '^[[:space:]]+(run:|[^#]*\\\$\\{\\{ *github\\.event\\.issue\\.(title|body))' '$AUTO_TPL' | grep -v '^[[:space:]]*[A-Z_]*: ' | grep -q 'github.event.issue.\\(title\\|body\\)'"
+check "auto: the guard runs from the base, before tests"  "[[ \$(auto_job verify publish | grep -n 'maruda-auto-guard.sh\" \"\$BASE_SHA\"' | cut -d: -f1) -lt \$(auto_job verify publish | grep -n '{{AUTO_TEST_COMMANDS}}' | cut -d: -f1) ]]"
+check "auto: publish pushes without force"                "! auto_job publish report | grep -qE 'push .*(--force|-f |\\+HEAD)'"
+check "auto: the report job runs whatever happened"       "auto_job report zzz | grep -qF 'if: always()'"
+check "auto: no draft PR, the PR is labelled auto"        "auto_job publish report | grep -q -- '--label auto' && ! grep -q -- '--draft' '$AUTO_TPL'"
+if command -v ruby >/dev/null 2>&1; then
+  # Rendered with stand-in fragments, the template must be valid YAML with the five jobs.
+  awk '$0 == "{{AUTO_TOOLCHAIN_STEPS}}" { print "      - name: toolchain"; print "        run: echo toolchain"; next }
+       $0 == "{{AUTO_TEST_COMMANDS}}"   { print "          echo test"; next }
+       { print }' "$AUTO_TPL" \
+    | sed -e 's|{{INTEGRATION_BRANCH}}|main|' -e 's|{{AUTO_PLUGIN_REF}}|maruda--v0.0.0|' -e 's|{{AUTO_PROJECT_TOOLS}}|Bash(npm test)|' \
+    >"$WORK/auto-rendered.yml"
+  check "auto: renders to valid YAML"                     "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$WORK/auto-rendered.yml'"
+  check "auto: has exactly the five jobs"                 "[[ \"\$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])[\"jobs\"].keys.join(\",\")' '$WORK/auto-rendered.yml')\" == 'gate,implement,verify,publish,report' ]]"
+  check "auto: no placeholder is left after rendering"    "! grep -qE '(^|[^\\$])\\{\\{[A-Z_]+\\}\\}' '$WORK/auto-rendered.yml'"
+fi
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"
