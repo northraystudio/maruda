@@ -4,6 +4,10 @@
 living docs and GitHub-Issue-driven implementation — plus the hooks, rules and
 CI gates that make the *environment* enforce quality, not the prompt.
 
+maruda does not assume a person reads every line an agent writes. It hands the
+agent the implementation, the verification and the first review, puts what must
+be enforced into CI, and draws the line where a person still decides.
+
 日本語版は [README.ja.md](README.ja.md) にあります。
 
 ## Quick start
@@ -128,23 +132,38 @@ graph LR
     Visualize -. "Track trends" .-> Done
 ```
 
-Three rules hold it together:
+### Who decides what
 
-- **Diagnosis is read-only.** Reports and Issues are the only output.
+"A person reviewed it, so it is safe" stops being true once agents write most of
+the code — nobody reads every line, and pretending otherwise is the risk. So
+the cycle is built on a different question: **what can be delegated, what must
+be enforced by a machine, and where does a person still have to decide?**
+
+| Step | Who | Bounded by |
+| --- | --- | --- |
+| What to build, and how far | **A person** — approves the Issue and the agreed plan | — |
+| Implementation and tests | The agent | The agreed plan; it never widens the scope |
+| Verification | The agent — re-runs the diagnoses on its own diff | Fixes only what *it* broke, up to 3 iterations; what was already broken becomes an Issue |
+| First review, before the PR | The agent, in a fresh context (`gh-pr-reviewer`) | Reads the diff against the agreed plan; read-only |
+| Secrets, known vulnerability patterns, tests | **CI** — gitleaks, Semgrep, the test suite | Gates, not judgement; never loosened to pass |
+| Changes a human must read | **A person** — flagged at the top of the PR | Auth, money, secrets, personal data, migrations, the checks themselves, dependencies — judged by what the change does, not by its path |
+| Merge | **A person** | You land it, you own it |
+
+Four rules keep that line where it is:
+
+- **Diagnosis and review are read-only.** Reports, findings and Issues are the
+  only output.
 - **Implementation needs an agreed plan** — the comment `gh-issue-planner` posts
   on the Issue. The resolver never widens scope beyond it.
-- **Autonomy is bounded by attribution.** `gh-issue-resolver` re-runs the
-  diagnosis on its own diff and fixes only what *it* broke, up to 3 iterations.
-  Findings that predate the change go to `report-to-issues`, never into the
-  same PR.
+- **Autonomy is bounded by attribution.** `gh-issue-resolver` fixes only what
+  its own change broke. Findings that predate the change go to
+  `report-to-issues`, never into the same PR.
+- **A review is not evidence.** What an agent's review finds is a reason to fix
+  or to look closer — never proof that a change is safe. Anything that must
+  hold is enforced in CI.
 
-The change is also **read before anyone is asked to look at it** (one Issue at
-a time; a batch is not reviewed per member): `gh-pr-reviewer` checks the diff
-against the agreed plan and flags what a
-person must read regardless (auth, money, secrets, personal data, migrations,
-the checks themselves, dependencies). A review is a reason to fix or to look
-closer — never evidence that a change is safe; what must be enforced stays in
-CI.
+The pre-PR review runs when Issues are resolved one at a time; a batch is not
+yet reviewed per member (#66).
 
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).
