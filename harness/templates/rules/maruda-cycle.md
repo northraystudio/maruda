@@ -10,6 +10,12 @@
 - `gh-issue-resolver` may fix **regression** findings only, ≤3 iterations,
   within the plan's impact scope. Pre-existing findings → `report-to-issues`
   after user approval — never fixed in the same PR.
+- **Review before the PR.** `gh-issue-resolver` has its change read against the
+  agreed plan (`gh-pr-reviewer`) before it opens the PR. What the review calls
+  Important is fixed under the same limits as any regression; what it calls
+  Pre-existing goes to `report-to-issues`. A review is a reason to fix or to look
+  closer — never evidence that a change is safe. The per-Issue pass of a batch
+  does not run it; a batch's PR is read by CI and by the person who merges.
 - Never relax tests, types, or thresholds to greenwash a check.
 - **Check before building** — before writing code, check in this order and
   stop at the first item that is enough: needed at all → already in this
@@ -41,7 +47,8 @@ authorization check lives wherever it was written.
 - **Dependencies** — a new dependency, a version change, a lockfile rewrite.
 
 `gh-pr-reviewer` reports a change that falls here (`HUMAN-REVIEW:`) and
-`gh-issue-resolver` puts it at the top of the PR. It never blocks the work — it
+`gh-issue-resolver` puts it at the top of the PR (in the individual and stack
+flows; a batch's PR is not flagged automatically). It never blocks the work — it
 says where the person who merges must look. A project adds its own categories
 here; there is no separate path list to keep up to date.
 

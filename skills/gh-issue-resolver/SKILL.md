@@ -61,7 +61,7 @@ Branch naming convention:
 - Features: `feat/<id>-<short-description>`
 - Refactors: `refactor/<id>-<short-description>`
 
-All implementation work (Steps 3–4) is performed inside the worktree directory `../<branch-name>`. The main working tree stays on its current branch throughout.
+All implementation work (Steps 3–4.5) is performed inside the worktree directory `../<branch-name>`. The main working tree stays on its current branch throughout.
 
 ### Step 3: Implementation
 
@@ -98,6 +98,74 @@ base branch and attribution is cheapest:
 
 Treat a `regression`-class FAIL exactly like a failing test: fix it now, do not proceed with
 it outstanding. Step 8 re-runs the check as the final gate.
+
+### Step 4.5: Review before the PR
+
+Tests say the change did not break what is measured. They do not say it is the change that
+was agreed, and nobody has read it yet. Before the worktree is torn down, have it reviewed
+against the plan.
+
+**Commit first, and run the review inside the worktree.** The reviewer reads
+`git diff <base-ref>...HEAD`; work that is not committed on the branch, or a review run
+from the main working tree (still on its own branch), reviews nothing:
+
+```bash
+# inside ../<branch-name> — stage the files this change touched, not everything that
+# happens to be in the directory (build output, local env files)
+git add <changed files>
+git diff --cached --quiet || git commit -m "<type>(#<id>): <short description>"
+```
+
+```
+/maruda:gh-pr-reviewer Issue #<id>, base <base-ref>     # run from ../<branch-name>
+```
+
+Its fixed header carries, among its lines, the ones this step acts on:
+
+```
+<!-- gh-pr-reviewer:result -->
+RESULT: PASS | FAIL
+SUMMARY: important <n> / nit <n> / pre-existing <n>
+READ: independent | not independent
+HUMAN-REVIEW: none | <category>: <file> — <reason>[; <category>: <file> — <reason>]
+```
+
+An "empty diff" finding means the review saw nothing — fix the invocation (commit, base
+ref, directory) and run it again **once**; that retry is not an iteration of the budget.
+If the diff is still empty, stop and report it rather than retrying.
+
+Act on each class — the classes map onto Step 8.3, and no new rule is needed:
+
+| Review class | Treated as | Action |
+|---|---|---|
+| **Important** | `regression` — this change caused it | Fix it now, under rules 1–2 of 8.4 (inside the 影響範囲, minimal, never by weakening a check), then re-run the tests and the review. The 8.2 diagnosis is not run here — it runs after the PR |
+| **Pre-existing** | `pre-existing` | **Do not fix.** Collect for 8.6 |
+| **Nit** | — | Do not stop, do not fix on the review's account. Record the count in the PR body |
+
+Each round of fixes is **one iteration of the same budget as 8.4** — three in total across
+Step 4.5 and Step 8, not three each. A round counts once however many checks it re-runs:
+an 8.4 round that re-runs both the review and the diagnosis is one iteration, not two. An Important finding
+the review marks `unchanged since the previous run` means the fix did not work: go to 8.7
+rather than trying the same thing again. Commit each fix before re-running the review.
+
+A **Scope** finding is fixed by taking the out-of-scope change back out — restoring that
+file to what it was when the branch was cut (`git checkout $(git merge-base <base-ref> HEAD)
+-- <file>`, the same commit the review compares against; `git rm <file>` when the branch
+added it) is always allowed, and is not "leaving the 影響範囲". If the agreed
+work cannot be done without that file, the plan is wrong: go to 8.7. Any other fix that
+would leave the agreed 影響範囲 goes to 8.7 immediately.
+
+Stopping here happens **before a PR exists**: keep the branch and its commits, open no
+PR, and report as in 8.7.
+
+**In a batch** (`gh-batch-runner`, where `<base-ref>` is the epic branch and the work is
+committed on that same branch) `git diff <base-ref>...HEAD` is empty by construction. This
+step is not part of the batch's per-Issue pass; reviewing a batch is the batch's own
+concern, not something to improvise here.
+
+`HUMAN-REVIEW` is not a failure and never blocks. Carry it to the PR body (Step 7) so the
+person who merges knows where to look. Carry `READ: not independent` there too — a review
+that was not read by a fresh context is weaker, and the reader of the PR should know.
 
 ### Step 5: Teardown Worktree and Switch to Branch
 
@@ -137,8 +205,19 @@ Closes #<id>
 - [ ] Existing tests pass
 - [ ] New tests added for changed behavior
 - [ ] Manual verification completed
+
+## Verification
+- gh-pr-reviewer: <PASS | FAIL → PASS (n Important fixed)> — nit <n>, pre-existing <n><, read not independent>
 EOF
 )"
+```
+
+When the review's `HUMAN-REVIEW` line is not `none`, put this directly under `## Summary`,
+before anything else, with the review's own categories and reasons:
+
+```markdown
+> **人が必ず見るべき変更を含みます (needs a human read)**
+> - <category>: <file> — <reason>
 ```
 
 ### Step 8: Verify (autonomous)
@@ -226,11 +305,15 @@ For each `regression` finding, in severity order:
 2. Apply the minimal upstream fix. Follow the finding's *Remediation direction* when given.
    **Fix the writer, not the contract** — loosening a constraint, deleting an assertion, or
    relaxing a threshold to make a check pass is never an acceptable fix.
-3. Re-run the affected tests, then re-run the diagnosis from 8.2.
+3. Commit the fix and re-run the affected tests. If Step 4.5 ran, the diff being shipped
+   is no longer the diff that was reviewed, so re-run `gh-pr-reviewer` on it and treat its
+   classes as in Step 4.5 — in a batch Step 4.5 did not run, and neither does this. Then
+   re-run the diagnosis from 8.2.
 4. If new `regression` findings appear, they count toward the same budget.
 
 **Attempt budget: 3 iterations of the whole loop.** Count an iteration each time you return to
-8.2 after applying fixes. Then:
+8.2 after applying fixes; iterations already spent on review findings in Step 4.5 count
+toward the same three. Then:
 
 - **All regressions cleared** → continue to 8.5
 - **Budget exhausted with regressions outstanding** → stop and go to 8.7
@@ -243,11 +326,15 @@ the third attempt.
 #### 8.5 Update the PR
 
 Amend the PR body with what verification found and what was fixed in response, so the
-autonomous edits are visible to the reviewer rather than buried in the commit log:
+autonomous edits are visible to the reviewer rather than buried in the commit log. Extend
+the `## Verification` section Step 7 started — one line per check, never two lines for the
+same one. If the review was re-run in 8.4, replace its line and the human-read block under
+`## Summary` with the latest result — add the block if a fix newly earned it:
 
 ```markdown
 ## Verification
 - Full test suite: pass
+- gh-pr-reviewer: FAIL → PASS (1 Important fixed: R-02) — nit 2, pre-existing 1
 - data-validation: FAIL → PASS (2 regressions fixed: D-01, D-03)
 - vulnerability-scan: not triggered
 - dependency-audit: complete — no new advisories (DB 2026-11-05)
@@ -264,6 +351,7 @@ Findings outside this change's scope (not fixed here):
 
   [pre-existing]   D-02  users.email is empty on 3.2% of rows
   [pre-existing]   D-04  2 future-dated created_at values
+  [pre-existing]   R-03  rows.Err() is never checked (internal/order/repo.go:120)
   [environmental]  D-05  payments.yml is not loaded by the test setup
 
 Register these as GitHub Issues? (report-to-issues)
@@ -288,7 +376,9 @@ agreed plan's 影響範囲 (db/migrations/ only).
 The agreed plan needs revision. Re-run gh-issue-planner on Issue #<id>.
 ```
 
-Leave the branch and the PR in place — the planner needs the work to reason about.
+Leave the branch and the PR in place — the planner needs the work to reason about. When
+the stop came from Step 4.5 there is no PR yet: leave the branch and its commits, and do
+not open one.
 
 #### 8.8 Report completion
 
@@ -323,6 +413,9 @@ git fetch --prune
 - **`<base-ref>` is one decision made once** (Step 2) and reused for the branch, the PR base
   and the verification baseline — never mix two of them
 - Stay strictly within the agreed plan — no scope creep
+- **Review before the PR, not after it.** The change is read against the agreed plan
+  (`gh-pr-reviewer`, Step 4.5) before anyone is asked to look at it; what the review calls
+  Important is fixed under the same budget and the same wall as any other regression
 - **Verify autonomously, remediate only regressions.** Re-running the diagnosis and fixing what
   this change broke is this skill's job, not a suggestion handed back to the user. What this
   change did *not* break is not this skill's job — attribution is what separates the two
@@ -332,5 +425,5 @@ git fetch --prune
 - Never skip or weaken failing tests; fix the root cause instead
 - **Never relax a constraint, threshold, or assertion to make a check pass** — fix the writer
 - Prefer minimal, upstream fixes over downstream workarounds
-- The worktree is a temporary sandbox — remove it after tests pass (Step 5), before visual verification
+- The worktree is a temporary sandbox — remove it after tests pass and the review is done (Step 5), before visual verification
 - **Never delete the feature branch without explicit user instruction** — cleanup (Step 9) happens only after the user confirms the PR is merged and ready to discard
