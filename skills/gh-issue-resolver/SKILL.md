@@ -155,13 +155,13 @@ added it) is always allowed, and is not "leaving the 影響範囲". If the agree
 work cannot be done without that file, the plan is wrong: go to 8.7. Any other fix that
 would leave the agreed 影響範囲 goes to 8.7 immediately.
 
-Stopping here happens **before a PR exists**: keep the branch and its commits, open no
-PR, and report as in 8.7.
+Stopping here happens **before a PR exists**: keep the branch and its commits locally,
+do not push, open no PR, and report as in 8.7.
 
 **In a batch** (`gh-batch-runner`, where `<base-ref>` is the epic branch and the work is
 committed on that same branch) `git diff <base-ref>...HEAD` is empty by construction. This
-step is not part of the batch's per-Issue pass; reviewing a batch is the batch's own
-concern, not something to improvise here.
+step is not part of the batch's per-Issue pass: `gh-batch-runner` reviews the whole epic
+branch once, against every member's plan, before it opens the PR (its Step 5).
 
 `HUMAN-REVIEW` is not a failure and never blocks. Carry it to the PR body (Step 7) so the
 person who merges knows where to look. Carry `READ: not independent` there too — a review
@@ -186,6 +186,16 @@ The main working tree now reflects the implemented changes.
 Run the application in the normal development environment and verify the fix on screen. Confirm the fix addresses the acceptance criteria in the original issue.
 
 ### Step 7: Create a Pull Request
+
+Push the branch first. A PR can only show commits that exist on the remote, and
+`gh pr create` does not reliably push for you when it runs without a terminal:
+
+```bash
+git push -u origin <branch-name>
+```
+
+Never force-push, and never push to `<base-ref>` itself. If the push fails, stop and
+report it — do not open a PR against a branch that is not there.
 
 ```bash
 gh pr create --base <base-ref> --title "<type>(#<id>): <short description>" --body "$(cat <<'EOF'
@@ -305,9 +315,13 @@ For each `regression` finding, in severity order:
 2. Apply the minimal upstream fix. Follow the finding's *Remediation direction* when given.
    **Fix the writer, not the contract** — loosening a constraint, deleting an assertion, or
    relaxing a threshold to make a check pass is never an acceptable fix.
-3. Commit the fix and re-run the affected tests. If Step 4.5 ran, the diff being shipped
+3. Commit the fix and re-run the affected tests. **When a PR is open, push the commit**
+   (`git push`) so the PR carries it; if the push fails, stop and report. In a batch there
+   is no PR yet and nothing is pushed here — `gh-batch-runner` pushes the epic branch
+   itself, after its whole-branch review. If Step 4.5 ran, the diff being shipped
    is no longer the diff that was reviewed, so re-run `gh-pr-reviewer` on it and treat its
-   classes as in Step 4.5 — in a batch Step 4.5 did not run, and neither does this. Then
+   classes as in Step 4.5 — in a batch Step 4.5 did not run, and neither does this (the
+   batch reviews its branch as a whole). Then
    re-run the diagnosis from 8.2.
 4. If new `regression` findings appear, they count toward the same budget.
 
@@ -326,7 +340,18 @@ the third attempt.
 #### 8.5 Update the PR
 
 Amend the PR body with what verification found and what was fixed in response, so the
-autonomous edits are visible to the reviewer rather than buried in the commit log. Extend
+autonomous edits are visible to the reviewer rather than buried in the commit log. (In a
+batch there is no PR to update — skip this step; the batch writes its own PR body.) Before
+touching the body, confirm the PR actually contains the work it is about to describe —
+the PR's head must be the local `HEAD`:
+
+```bash
+test "$(gh pr view --json headRefOid --jq .headRefOid)" = "$(git rev-parse HEAD)"
+```
+
+If it is not, push and run the check again. If it still fails — the push was rejected, or
+`gh pr view` itself failed — stop and report rather than writing a result the PR does not
+contain. Extend
 the `## Verification` section Step 7 started — one line per check, never two lines for the
 same one. If the review was re-run in 8.4, replace its line and the human-read block under
 `## Summary` with the latest result — add the block if a fix newly earned it:

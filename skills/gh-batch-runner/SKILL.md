@@ -112,8 +112,48 @@ verification once more against the **integration branch** as baseline:
      `report-to-issues` after the user approves; never fixed in this PR
 4. A regression that cannot be attributed to a single member is still the batch's: fix it
    in the member whose 影響範囲 covers it, or stop (Step 7) if none does.
+5. **Have the whole branch read before the PR.** The per-Issue pass does not run
+   `gh-pr-reviewer` — each member is committed on the branch it would be compared with, so
+   its own diff is empty. The batch is reviewed once, here, as one change against every
+   member's agreed plan. Commit everything first and run it from the epic worktree:
+
+   ```
+   /maruda:gh-pr-reviewer Issues #<member-1> #<member-2> …, base <integration-branch>
+   ```
+
+   Read its header (`<!-- gh-pr-reviewer:result -->`) and treat its classes as the batch's:
+
+   | Review class | Treated as | Action |
+   |---|---|---|
+   | **Important** | regression of the batch | Fix it under the limits of item 3, as a `fix(#<member>): …` commit on the epic branch, then re-run the tests, every diagnosis of item 2 whose trigger the fix fires, and the review — the branch being shipped is no longer the one that was diagnosed |
+   | **Pre-existing** | pre-existing | Not fixed here — handed to `report-to-issues` after the user approves |
+   | **Nit** | — | Never stops the batch; record the count in the PR |
+
+   A **Scope** finding — a file no member's plan covers — is fixed by taking that change
+   back out: restoring the file to what it was when the epic branch was cut
+   (`git checkout $(git merge-base <integration-branch> HEAD) -- <file>`, or `git rm` when
+   the branch added it) is always allowed. Commit it against the member whose commit
+   introduced it. If a member's agreed work cannot be done without that file, that
+   member's plan is wrong: stop (Step 7).
+
+   Whatever fixed it — a review finding or a regression from items 2–3 — **any fix commit
+   made after the review means the review is re-run** before Step 6: the branch that is
+   pushed must be the branch that was read. Review fixes and diagnosis fixes spend **one**
+   three-iteration budget between them; a round that re-runs both counts once. An Important finding marked `unchanged since the
+   previous run`, or one whose fix would leave the union of the members' 影響範囲, stops
+   the batch (Step 7). An "empty diff" result means the review saw nothing: fix the
+   invocation (commit, base, directory) and run it again **once** — that retry is not an
+   iteration of the budget. If the diff is still empty, stop (Step 7).
 
 ### Step 6: Open one PR into the integration branch
+
+Push the epic branch first — a PR can only show commits that exist on the remote. Never
+force-push, never push to the integration branch itself, and if the push fails, stop and
+report it:
+
+```bash
+git push -u origin epic/<epic-number>-<slug>
+```
 
 ```bash
 gh pr create --base <integration-branch> --head epic/<epic-number>-<slug> \
@@ -132,12 +172,24 @@ Closes #<member-2>
 ## Verification
 - Per Issue: <PASS/FAIL summary>
 - Epic branch vs <integration-branch>: <full test suite + diagnoses re-run>
+- gh-pr-reviewer (whole branch): <PASS | FAIL → PASS (n Important fixed)> — nit <n>, pre-existing <n><, read not independent>
 - Batch regressions fixed: <ids, or none>
 EOF
 )"
 ```
 
-This PR is the only place CI and review run for the batch. Do not weaken it to compensate
+When the review's `HUMAN-REVIEW` line is not `none`, put this directly under `## Summary`,
+with the review's own categories and reasons, so the person who merges knows where to look:
+
+```markdown
+> **人が必ず見るべき変更を含みます (needs a human read)**
+> - <category>: <file> — <reason>
+```
+
+Commits added after the PR is open (a fix asked for in review) are pushed before the PR
+body is touched again.
+
+This PR is the only place CI and the human review run for the batch. Do not weaken it to compensate
 for the epic branch being unprotected.
 
 ### Step 7: Stop conditions
@@ -148,6 +200,12 @@ Stop, leave the branch and the Epic in place, and report — never merge past a 
 - A member's verification does not converge in 3 iterations → return to
   `gh-issue-planner` for that member (the rest of the batch stays unstarted).
 - A fix needs to leave the union of the members' 影響範囲 → return to the planner.
+- Step 5 does not converge — a batch regression or an Important review finding is still
+  there when the three iterations are spent, or the same one comes back unchanged → return
+  to the planner for the member it belongs to. No PR is opened; the branch stays local.
+- The whole-branch review still sees an empty diff after one retry → report it; do not
+  open a PR for a branch nobody read.
+- The push in Step 6 fails → report it; do not open a PR.
 - A dependency discovered mid-run changes the order or the flow → record it on the Issue
   first (`dependencies/blocked_by`), then either continue with the new order or stop and
   say why.
@@ -165,9 +223,13 @@ Stop, leave the branch and the Epic in place, and report — never merge past a 
 
 - **Membership lives in sub-issues**, not in branch names or comment text; re-read it, and
   the dependencies, at the start of every run
-- **No child PRs.** One commit per Issue, one PR per batch — the integration PR is the gate
+- **No child PRs.** One commit per Issue — plus `fix(#<member>): …` commits when
+  verification or the review asks for one — and one PR per batch; the integration PR is
+  the gate
 - **Verify twice**: per Issue against the epic branch, then the epic branch against the
   integration branch. Neither replaces the other
+- **Review once, as a whole.** A member's own diff is empty on the epic branch, so the
+  batch is read before its PR as one change against all the members' plans
 - **Batch regressions are measured against the integration branch.** What already fails
   there is pre-existing and goes to `report-to-issues` — never into this PR
 - The per-Issue limits are unchanged: regressions only, ≤3 iterations, inside the agreed

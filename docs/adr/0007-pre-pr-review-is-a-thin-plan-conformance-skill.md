@@ -69,8 +69,9 @@ the platform's own command.
 - An empty diff is reported as a failure, not a pass: "reviewed nothing" must
   not look like "found nothing".
 - `gh-batch-runner` does not run this review per member — a member's work is
-  committed on the epic branch it is measured against. Reviewing a batch is
-  left to a separate decision.
+  committed on the epic branch it is measured against. *(Amended in 0.5.1, #66:
+  the batch is reviewed once as a whole — the epic branch against every member's
+  plan — before its PR. 0.5.0 shipped with no batch review.)*
 - The single fresh-context read is weaker than a multi-agent review. That is
   accepted: it is the read that happens *before* the PR, and the PR still gets
   CI, the security gates, the optional cross-model PR Agent review, and a
