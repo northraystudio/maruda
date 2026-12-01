@@ -21,7 +21,8 @@ every skill emits.
 | **Register** | `report-to-issues` | Parse reports, deduplicate against existing issues, create GitHub Issues |
 | **Draft** | `gh-issue-drafter` | Turn a rough, hand-written intent into a scoped Issue (Done / Out of scope / Design constraints) — the human-authored entry point into the cycle |
 | **Plan** | `gh-issue-planner` | Investigate the issue, propose a structured response plan, post the agreed plan as an issue comment |
-| **Resolve** | `gh-issue-resolver` | Pick up the agreed plan comment, create a branch, implement, run tests, open a PR |
+| **Resolve** | `gh-issue-resolver` | Pick up the agreed plan comment, create a branch, implement, run tests, have the change reviewed, open a PR |
+| **Review** | `gh-pr-reviewer` | Before the PR: read the diff against the agreed plan (scope, Done conditions, kept safeguards, weakened checks), add one fresh-context bug read, classify Important / Nit / Pre-existing, and flag changes a human must read. Read-only — the resolver fixes what is Important |
 | **Batch run** | `gh-batch-runner` | Only when several Issues ship together: collect them as sub-issues of an Epic, implement in dependency order on `epic/<n>-<slug>`, verify the branch as a whole, open one PR into the integration branch |
 | **Verify** | `gh-issue-resolver` (Step 8) | Re-run the triggered diagnoses on the diff, attribute each finding, **autonomously fix the regressions this change caused**, and hand pre-existing findings to `report-to-issues`. Bounded to 3 iterations and the agreed plan's impact scope |
 
@@ -35,6 +36,11 @@ and PR comments (`<!-- gh-issue-drafter:scoped-issue -->`,
 resolver find the agreed plan months later, so they never change.
 
 ## The verification loop
+
+Before the PR is opened, `gh-issue-resolver` has the change read against the
+agreed plan by `gh-pr-reviewer`; Important findings are fixed as regressions and
+spend the same three-iteration budget as the loop below. The per-Issue pass of a
+batch (`gh-batch-runner`) does not run this review.
 
 The `Resolve ⇄ Diagnose` arrows in the diagram are the autonomous verification
 loop. After opening the PR, `gh-issue-resolver`:
@@ -56,7 +62,8 @@ loop. After opening the PR, `gh-issue-resolver`:
    `report-to-issues`. They are never fixed in the same PR.
 
 When the loop cannot close — budget exhausted, or a fix would leave the agreed
-scope — it stops, leaves the branch and PR in place, and returns to
+scope — it stops, leaves the branch (and the PR, if one is already open) in
+place, and returns to
 `gh-issue-planner`. Scope is widened by a new plan, never by the resolver.
 
 ## One Issue or several
@@ -179,6 +186,15 @@ Branch protection does not apply to `epic/**` by design: the gate is that PR.
 - `gh-issue-resolver` — Picks up the agreed plan comment, creates a feature
   branch in a temporary worktree, applies the changes, runs tests, opens a Pull
   Request, and runs the [verification loop](#the-verification-loop).
+- `gh-pr-reviewer` — Reads a diff (or a PR) against the intent it was written
+  for: the agreed plan, the Issue's Done conditions, or the PR description.
+  Plan conformance is its own check; bug-hunting is one read in a fresh
+  context. Findings carry `file:line` and a class — **Important** (fixed by the
+  resolver under the regression limits), **Nit** (never blocks),
+  **Pre-existing** (handed to `report-to-issues`) — under a fixed
+  `<!-- gh-pr-reviewer:result -->` header. A `HUMAN-REVIEW` line names changes a
+  person must read whatever the result; the categories live in
+  `.claude/rules/maruda-cycle.md`. Read-only, no JSON. See `docs/adr/0007`.
 - `gh-batch-runner` — Runs several planned Issues as one release, as described
   under [One Issue or several](#one-issue-or-several).
 
@@ -213,6 +229,7 @@ Describe the task and the matching skill is applied:
 "Turn this into an issue" / "ざっくり書くのでIssueにして"          → gh-issue-drafter
 "Plan issue #42" / "Issue #42の対応方針を立てて"                   → gh-issue-planner
 "Implement issue #42" / "Issue #42を実装して"                     → gh-issue-resolver (needs an agreed plan comment)
+"Review this diff" / "PRをレビューして" / "プラン通りか確認して"     → gh-pr-reviewer
 "Issue 1,2,3をまとめて対応して" / "Ship these issues as one release" → gh-batch-runner (needs a plan on every member)
 "Generate a progress dashboard" / "Show improvement trends"   → progress-dashboard
 "Set up the harness" / "セットアップして" / "ハーネスを入れて"       → setup

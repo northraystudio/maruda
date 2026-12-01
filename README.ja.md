@@ -67,7 +67,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## 何が手に入るか
 
-スキルは 14 個。診断系は**読み取り専用**で、証拠を出すだけでコードやデータを
+スキルは 15 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
 書き換えません。
 
 | スキル | 何をするか |
@@ -83,7 +83,8 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 | [rule-proposer](skills/rule-proposer/SKILL.md) | 確定した検出を、fixture でテスト済みの Semgrep ルールにする。ルールにできないものは理由を示す。書き込みは承認後だけ |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | ざっくりした要望を、完了条件・触らない範囲・設計方針の揃った Issue にする。大きすぎれば分割か Epic を提案 |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Issue を調査し、合意プランをコメントとして投稿する |
-| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装して PR を出し、診断を再実行して自分が壊した分だけ直す |
+| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装し、レビューを通してから PR を出し、診断を再実行して自分が壊した分だけ直す |
+| [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | PR の前に、差分を合意プランと照合する（影響範囲・完了条件・テストの弱体化）。新しい文脈でのバグ読みを 1 回加え、Important / Nit / Pre-existing を `file:line` 付きで出し、人が必ず見る変更に印を付ける |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | 複数の Issue を 1 リリースにまとめる。Epic、`epic/**` に Issue ごと 1 コミット、PR は 1 本 |
 | [setup](skills/setup/SKILL.md) | 短いインタビューでハーネスを導入する。言語は必ず質問し、自動検出しない |
 
@@ -100,6 +101,7 @@ graph LR
     Plan["🧠 計画<br/>gh-issue-planner"]
     Resolve["🛠️ 実装 + 検証<br/>gh-issue-resolver"]
     Batch["📦 まとめて実行<br/>gh-batch-runner"]
+    Review["👀 PR 前のレビュー<br/>gh-pr-reviewer"]
     Rules["📐 ルール化<br/>rule-proposer"]
     Triage["🔎 DAST 精査<br/>sakuda-triage"]
 
@@ -117,6 +119,8 @@ graph LR
     Plan -- "複数 Issue を 1 リリース" --> Batch
     Batch -- "Issue ごと 1 コミット" --> Resolve
     Batch -- "epic/** から PR 1 本" --> Done
+    Resolve -- "差分 + 合意プラン" --> Review
+    Review -- "Important だけ" --> Resolve
     Resolve -- "差分に診断を再実行" --> Diagnose
     Diagnose -- "リグレッションだけ" --> Resolve
     Resolve -- "PR + 変更" --> Done["✅ 検証済み PR"]
@@ -131,6 +135,13 @@ graph LR
 - **自律性は帰属で縛る。** `gh-issue-resolver` は自分の差分に診断を再実行し、
   **自分が壊したもの**だけを 3 回まで直す。元から壊れていたものは
   `report-to-issues` に渡し、同じ PR では直さない。
+
+変更は、**人に見てもらう前に一度読まれます**（Issue を 1 件ずつ進める場合。batch では
+Issue ごとのレビューは走りません）。`gh-pr-reviewer` が差分を合意プランと
+照合し、レビュー結果にかかわらず人が必ず見る変更（認証、お金、秘密情報、個人情報、
+マイグレーション、検査の仕組みそのもの、依存）に印を付けます。レビューは
+「直す理由」「よく見る理由」であって、安全の証拠ではありません。強制すべきことは
+CI に置きます。
 
 各ステップの詳細、バッチの流れ、各スキルが何を出すか：
 [docs/cycle.md](docs/cycle.md)（英語）。
@@ -221,6 +232,7 @@ claude plugin update maruda@northraystudio        # 次に plugin
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
 /maruda:gh-issue-resolver #42
+/maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner
 /maruda:setup
 ```

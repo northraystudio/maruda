@@ -67,7 +67,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## What you get
 
-Fourteen skills. The diagnostic ones are read-only — they produce evidence and
+Fifteen skills. The diagnostic and review ones are read-only — they produce evidence and
 never edit code or data.
 
 | Skill | What it does |
@@ -83,7 +83,8 @@ never edit code or data.
 | [rule-proposer](skills/rule-proposer/SKILL.md) | Turns confirmed findings into Semgrep rules with tested fixtures — or says why a finding cannot be a rule; writes only after approval |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | Turns a rough idea into a scoped Issue (Done / Out of scope / Design constraints); splits or files an Epic when it is too big |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Investigates an Issue and posts an agreed plan as a comment |
-| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
+| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, has the change reviewed, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
+| [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | Reads a diff against the agreed plan before the PR — scope, Done conditions, weakened tests — plus one fresh-context bug read; Important / Nit / Pre-existing with `file:line`, and a flag for changes a human must read |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | Ships several planned Issues as one release: an Epic, one commit per Issue on `epic/**`, one PR |
 | [setup](skills/setup/SKILL.md) | Installs the harness through a short interview — languages are asked, never auto-detected |
 
@@ -101,6 +102,7 @@ graph LR
     Plan["🧠 Plan<br/>gh-issue-planner"]
     Resolve["🛠️ Resolve + Verify<br/>gh-issue-resolver"]
     Batch["📦 Batch Run<br/>gh-batch-runner"]
+    Review["👀 Review before PR<br/>gh-pr-reviewer"]
     Rules["📐 Codify<br/>rule-proposer"]
     Triage["🔎 Triage DAST<br/>sakuda-triage"]
 
@@ -118,6 +120,8 @@ graph LR
     Plan -- "Several Issues, one release" --> Batch
     Batch -- "One commit per Issue" --> Resolve
     Batch -- "One PR from epic/**" --> Done
+    Resolve -- "Diff + agreed plan" --> Review
+    Review -- "Important findings only" --> Resolve
     Resolve -- "Re-run diagnosis on the diff" --> Diagnose
     Diagnose -- "Regressions only" --> Resolve
     Resolve -- "PR + Code Changes" --> Done["✅ Verified PR"]
@@ -133,6 +137,14 @@ Three rules hold it together:
   diagnosis on its own diff and fixes only what *it* broke, up to 3 iterations.
   Findings that predate the change go to `report-to-issues`, never into the
   same PR.
+
+The change is also **read before anyone is asked to look at it** (one Issue at
+a time; a batch is not reviewed per member): `gh-pr-reviewer` checks the diff
+against the agreed plan and flags what a
+person must read regardless (auth, money, secrets, personal data, migrations,
+the checks themselves, dependencies). A review is a reason to fix or to look
+closer — never evidence that a change is safe; what must be enforced stays in
+CI.
 
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).
@@ -222,6 +234,7 @@ Describe the task and the matching skill is applied, or call one directly:
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
 /maruda:gh-issue-resolver #42
+/maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner
 /maruda:setup
 ```
