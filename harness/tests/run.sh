@@ -194,6 +194,31 @@ bash "$SETUP" --target "$WORK/env" --minimal >/dev/null 2>&1
 check "env: original line kept"   "grep -qxF 'node_modules/' '$WORK/env/.gitignore'"
 check "env: .env not duplicated"  "[[ \$(grep -cxF '.env' '$WORK/env/.gitignore') -eq 1 ]]"
 check "env: negation appended"    "grep -qxF '!.env.example' '$WORK/env/.gitignore'"
+mkdir -p "$WORK/envdup"; printf 'node_modules/\n.env\n' >"$WORK/envdup/.gitignore"
+bash "$SETUP" --target "$WORK/envdup" --langs typescript --no-ci >/dev/null 2>&1
+check "env: node_modules not duplicated"       "[[ \$(grep -cxF 'node_modules/' '$WORK/envdup/.gitignore') -eq 1 ]]"
+mkdir -p "$WORK/envgo"; bash "$SETUP" --target "$WORK/envgo" --langs go --no-ci >/dev/null 2>&1
+check "env: go-only adds no dependency dirs"   "[[ -f '$WORK/envgo/.gitignore' ]] && ! grep -qE '^(node_modules/|\\.venv/|__pycache__/)\$' '$WORK/envgo/.gitignore'"
+check "env: go-only still guards .env"         "grep -qxF '.env' '$WORK/envgo/.gitignore'"
+mkdir -p "$WORK/envcrlf"; printf '.env\r\nnode_modules/\r\n' >"$WORK/envcrlf/.gitignore"
+bash "$SETUP" --target "$WORK/envcrlf" --langs typescript --no-ci >/dev/null 2>&1
+# A large existing file must not get the patterns again on every run (pipefail + SIGPIPE)
+mkdir -p "$WORK/envbig"
+{ printf '.env\n.env.*\n!.env.example\nnode_modules/\n'; for i in $(seq 1 6000); do printf 'generated/file-%05d.txt\n' "$i"; done; } >"$WORK/envbig/.gitignore"
+bash "$SETUP" --target "$WORK/envbig" --langs typescript --no-ci >/dev/null 2>&1
+envbig_out="$(bash "$SETUP" --target "$WORK/envbig" --langs typescript --no-ci 2>&1)"
+check "env: large file is over a pipe buffer"   "[[ \$(wc -c <'$WORK/envbig/.gitignore') -gt 100000 ]]"
+check "env: large file gets no duplicate lines" "[[ \$(grep -cxF '.env' '$WORK/envbig/.gitignore') -eq 1 && \$(grep -cxF 'node_modules/' '$WORK/envbig/.gitignore') -eq 1 ]]"
+check "env: large file reports +0 lines"        "grep -q 'gitignore +0 lines' <<<\"\$envbig_out\""
+check "env: CRLF lines are recognised"         "[[ \$(grep -c 'node_modules/' '$WORK/envcrlf/.gitignore') -eq 1 && \$(grep -cE '^\\.env.?\$' '$WORK/envcrlf/.gitignore') -eq 1 ]]"
+# Dependency directories of the chosen languages are ignored too (#81)
+check "env: ts install ignores node_modules"   "grep -qxF 'node_modules/' '$WORK/full/.gitignore'"
+check "env: python install ignores .venv"      "grep -qxF '.venv/' '$WORK/pyonly/.gitignore' && grep -qxF '__pycache__/' '$WORK/pyonly/.gitignore'"
+check "env: python-only has no node_modules"   "! grep -qxF 'node_modules/' '$WORK/pyonly/.gitignore'"
+check "env: --no-env-guard writes no .gitignore" "[[ ! -f '$WORK/optout/.gitignore' ]]"
+printf '.env' >"$WORK/env-nonl-seed"; mkdir -p "$WORK/envnl"; cp "$WORK/env-nonl-seed" "$WORK/envnl/.gitignore"
+bash "$SETUP" --target "$WORK/envnl" --langs typescript --no-ci >/dev/null 2>&1
+check "env: no trailing newline is not glued"  "grep -qxF '.env' '$WORK/envnl/.gitignore' && grep -qxF '.env.*' '$WORK/envnl/.gitignore' && grep -qxF 'node_modules/' '$WORK/envnl/.gitignore'"
 
 # ── 8. Bash guard deny/allow matrix ──────────
 guard() { # $1 command string → prints decision or "allowed"

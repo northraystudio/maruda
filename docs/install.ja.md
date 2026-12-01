@@ -57,7 +57,7 @@ less install.sh && bash install.sh --langs go
   コンテキスト、Stop 時の促し
 - `.claude/settings.json` — 既存の内容にフックをマージ
 - `.claude/rules/maruda-cycle.md` — サイクルの契約
-- `.env.example` と `.gitignore` の `.env` エントリ
+- `.env.example` と、`.gitignore` のエントリ（`.env` と、選んだ言語の依存ディレクトリ `node_modules/`・`.venv/`・`__pycache__/`）
 
 `--langs` を付けると（`--minimal` と `--no-ci` では省略）：
 

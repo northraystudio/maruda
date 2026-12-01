@@ -37,7 +37,7 @@ Options:
   --no-bash-guard   Skip the dangerous-bash guard hook
   --no-guidance-hooks  Skip the SessionStart / Stop guidance hooks
   --no-rules        Skip .claude/rules/maruda-cycle.md
-  --no-env-guard    Skip .gitignore/.env.example handling
+  --no-env-guard    Skip .gitignore/.env.example handling (.env entries and the chosen languages' dependency dirs)
   --pr-agent        Add the advisory PR Agent workflow (qodo-ai/pr-agent; needs the OPENAI_KEY secret; never a required check)
   --protect         Apply branch protection (required status checks) via gh CLI
   --plugin          Register the maruda Claude Code plugin in .claude/settings.json
@@ -792,16 +792,28 @@ if [[ "$NO_ENV_GUARD" == "1" ]]; then
   ST_ENV="skipped (--no-env-guard)"
 else
 env_notes=""
-if [[ ! -f "$TARGET/.gitignore" ]]; then
-  printf '.env\n.env.*\n!.env.example\n' >"$TARGET/.gitignore"
-  env_notes=".gitignore created"
-else
-  added=0
-  for pat in '.env' '.env.*' '!.env.example'; do
-    grep -qxF "$pat" "$TARGET/.gitignore" || { printf '%s\n' "$pat" >>"$TARGET/.gitignore"; added=$((added + 1)); }
-  done
-  env_notes=".gitignore +$added lines"
-fi
+# Secrets first, then the dependency directories of the chosen languages —
+# things no project commits. Build output and editor files are the project's call.
+GITIGNORE_PATTERNS=('.env' '.env.*' '!.env.example')
+if has_lang typescript || has_lang javascript; then GITIGNORE_PATTERNS+=('node_modules/'); fi
+if has_lang python; then GITIGNORE_PATTERNS+=('.venv/' '__pycache__/'); fi
+gitignore_existed=1
+[[ -f "$TARGET/.gitignore" ]] || { gitignore_existed=0; : >"$TARGET/.gitignore"; }
+added=0
+# Compare without carriage returns so a CRLF file is not given every line again.
+# The file is read once, into a variable: `tr | grep -q` under `pipefail` reports
+# "missing" when grep exits on an early match and tr dies of SIGPIPE, which
+# re-appended every pattern on each run for files larger than a pipe buffer.
+gitignore_lines="$(tr -d '\r' <"$TARGET/.gitignore")"
+for pat in "${GITIGNORE_PATTERNS[@]}"; do
+  if ! grep -qxF -- "$pat" <<<"$gitignore_lines"; then
+    # An existing file may not end with a newline; never glue onto its last line.
+    if [[ -s "$TARGET/.gitignore" && -n "$(tail -c1 "$TARGET/.gitignore")" ]]; then printf '\n' >>"$TARGET/.gitignore"; fi
+    printf '%s\n' "$pat" >>"$TARGET/.gitignore"
+    added=$((added + 1))
+  fi
+done
+if [[ "$gitignore_existed" == "0" ]]; then env_notes=".gitignore created"; else env_notes=".gitignore +$added lines"; fi
 if [[ ! -f "$TARGET/.env.example" ]]; then
   printf '# Mirror every key used in .env here with a safe placeholder value.\n# Real credentials live only in .env (gitignored).\n' >"$TARGET/.env.example"
   env_notes="$env_notes, .env.example created"

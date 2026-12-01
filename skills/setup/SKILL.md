@@ -120,7 +120,8 @@ confirm of the defaults is enough. Propose these defaults:
   `.gitleaks.toml` + `.semgrepignore`; gitleaks and semgrep are hard
   gates from day one — shift-left — while trivy starts as informational
   `continue-on-error`) /
-  .env guard (`.gitignore` entries + `.env.example`).
+  .env guard (`.gitignore` entries for `.env` and for the chosen languages'
+  dependency directories — `node_modules/`, `.venv/`, `__pycache__/` — plus `.env.example`).
 - **Q-H1b. Optional paid add-on** (default OFF; independent of the CI
   answer — it composes with a project's existing CI): PR Agent
   (`.github/workflows/pr-agent.yml` + `.pr_agent.toml`; advisory
