@@ -45,6 +45,11 @@ check "full: harness-checklist.md written"       "[[ -f '$WORK/full/docs/harness
 check "full: coding principles installed"        "[[ -f '$WORK/full/.claude/rules/coding-principles.md' ]]"
 check "full: cycle rules carry build check"      "grep -q 'Check before building' '$WORK/full/.claude/rules/maruda-cycle.md'"
 check "full: go + ts rules installed"           "[[ -f '$WORK/full/.claude/rules/go.md' && -f '$WORK/full/.claude/rules/typescript.md' ]]"
+# Required status checks must be reported on every PR: a path-filtered workflow
+# never reports, and `--protect` would then block docs-only PRs forever (#80).
+check "full: ci.yml has no paths filter"            "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/ci.yml'"
+check "full: security-scan.yml has no paths filter" "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/security-scan.yml'"
+check "full: ci.yml has no unrendered placeholder"  "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$WORK/full/.github/workflows/ci.yml'"
 
 # ── Language-variant CI jobs ─────────────────
 mkdir -p "$WORK/jsonly" "$WORK/pyonly"

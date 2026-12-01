@@ -641,7 +641,7 @@ EOF
 }
 
 # Shared by the CI and PR Agent workflow templates.
-CI_PATHS="" CI_JOBS="" SEMGREP_CONFIGS=""
+CI_JOBS="" SEMGREP_CONFIGS=""
 
 # Branch filters. PRs are verified for the integration target *and* for the bases
 # the batch / stacked flows use (epic/** and Issue branches) — otherwise batched
@@ -659,7 +659,6 @@ render_workflow() { # $1: template, $2: destination
   local line
   while IFS= read -r line; do
     case "$line" in
-      "{{CI_PATHS}}")             printf '%s' "$CI_PATHS" ;;
       "{{PR_BASE_BRANCHES}}")     printf '%s' "$PR_BASE_BRANCHES" ;;
       "{{PUSH_BRANCHES}}")        printf '%s' "$PUSH_BRANCHES" ;;
       "{{CI_JOBS}}")              printf '%s' "$CI_JOBS" ;;
@@ -686,23 +685,19 @@ else
   mkdir -p "$TARGET/.github/workflows"
 
   # Assemble language-dependent fragments
-  CI_PATHS=""
   CI_JOBS=""
   SEMGREP_CONFIGS=""
   HAS_NODE=0
   if has_lang go; then
-    CI_PATHS+="      - '**/*.go'"$'\n'"      - 'go.mod'"$'\n'"      - 'go.sum'"$'\n'
     CI_JOBS+="$(go_ci_job)"$'\n\n'
     SEMGREP_CONFIGS+="            --config p/golang \\"$'\n'
   fi
   if has_lang python; then
-    CI_PATHS+="      - '**/*.py'"$'\n'"      - 'pyproject.toml'"$'\n'
     CI_JOBS+="$(python_ci_job)"$'\n\n'
     SEMGREP_CONFIGS+="            --config p/python \\"$'\n'
   fi
   if has_lang typescript || has_lang javascript; then
     HAS_NODE=1
-    CI_PATHS+="      - '**/*.ts'"$'\n'"      - '**/*.tsx'"$'\n'"      - '**/*.js'"$'\n'"      - '**/*.vue'"$'\n'"      - 'package.json'"$'\n'
     CI_JOBS+="$(node_ci_job)"$'\n\n'
     has_lang typescript && SEMGREP_CONFIGS+="            --config p/typescript \\"$'\n'
     has_lang javascript && SEMGREP_CONFIGS+="            --config p/javascript \\"$'\n'
