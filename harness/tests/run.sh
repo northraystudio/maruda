@@ -187,6 +187,26 @@ if command -v jq >/dev/null 2>&1; then
   check "merge: permissions preserved" "jq -e '.permissions.allow[0] == \"Bash(ls:*)\"' '$WORK/merge/.claude/settings.json'"
 fi
 
+# A re-run with the same arguments must leave settings.json byte-identical (#82)
+if command -v jq >/dev/null 2>&1; then
+  mkdir -p "$WORK/rerun"
+  bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci >/dev/null 2>&1
+  cp "$WORK/rerun/.claude/settings.json" "$WORK/rerun-settings.before"
+  rerun_out="$(bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci 2>&1)"
+  check "rerun: settings.json byte-identical"  "cmp -s '$WORK/rerun-settings.before' '$WORK/rerun/.claude/settings.json'"
+  check "rerun: settings reported unchanged"   "grep -q 'settings:.*unchanged' <<<\"\$rerun_out\""
+  check "rerun: no settings.json.new proposed" "[[ ! -f '$WORK/rerun/.claude/settings.json.new' ]]"
+  # ...and a real change (a hook the user removed) is still merged back in
+  jq 'del(.hooks.SessionStart)' "$WORK/rerun/.claude/settings.json" >"$WORK/rerun-settings.cut" && cp "$WORK/rerun-settings.cut" "$WORK/rerun/.claude/settings.json"
+  bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci >/dev/null 2>&1
+  check "rerun: a missing hook is merged back"  "jq -e '.hooks.SessionStart | length > 0' '$WORK/rerun/.claude/settings.json'"
+  # ...and a user's own hook survives a second run without the file changing again
+  cp "$WORK/merge/.claude/settings.json" "$WORK/merge-settings.before"
+  bash "$SETUP" --target "$WORK/merge" --minimal >/dev/null 2>&1
+  check "rerun: user hook kept on a second run" "jq -e '.hooks.PreToolUse[].hooks[].command | select(. == \"echo user-hook\")' '$WORK/merge/.claude/settings.json'"
+  check "rerun: merged settings stay identical" "cmp -s '$WORK/merge-settings.before' '$WORK/merge/.claude/settings.json'"
+fi
+
 # ── 7. .env guard appends without clobbering ─
 mkdir -p "$WORK/env"
 printf 'node_modules/\n.env\n' >"$WORK/env/.gitignore"

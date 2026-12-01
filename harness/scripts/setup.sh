@@ -255,8 +255,15 @@ elif command -v jq >/dev/null 2>&1; then
       | from_entries
     )}
   ' "$SETTINGS" "$SETTINGS_SRC" >"$tmp"
-  mv "$tmp" "$SETTINGS"
-  ST_SETTINGS="merged (existing hooks preserved)"
+  # The merge rebuilds .hooks with sorted keys. When nothing actually changed,
+  # keep the file byte-for-byte so a re-run leaves no diff to commit.
+  if [[ "$(jq -S . "$tmp")" == "$(jq -S . "$SETTINGS")" ]]; then
+    rm -f "$tmp"
+    ST_SETTINGS="unchanged (hooks already registered)"
+  else
+    mv "$tmp" "$SETTINGS"
+    ST_SETTINGS="merged (existing hooks preserved)"
+  fi
 else
   cp "$SETTINGS_SRC" "$SETTINGS.new"
   NEW_FILES+=("$SETTINGS.new")
