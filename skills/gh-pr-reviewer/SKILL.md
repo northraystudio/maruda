@@ -186,6 +186,24 @@ failure, and the finding is anchored on the changed line.
 When unsure between Important and Nit, ask: would a careful reviewer block the merge on
 it? If not, it is a Nit.
 
+### Step 5.5: Flag what a human must read
+
+Some changes are read by a person however clean the review is. The project's cycle rules
+(`.claude/rules/maruda-cycle.md`, *Changes a human must read*) list them; use that list
+when it exists, including categories the project added. Without it, use these:
+
+authentication and authorization · money (billing, payment, pricing) · secrets and
+cryptography · personal data · data migration and destructive operations · the checks
+themselves (CI, hooks, harness and scanner configuration, thresholds) · dependencies
+
+Judge by **what the change does, not by the file's name or path**: a permission check
+changed in `utils/helpers.ts` is an authorization change; a typo fixed in
+`auth/README.md` is not. For each category the diff falls into, emit one entry on the
+`HUMAN-REVIEW` line with the file and a one-clause reason.
+
+This is a flag, not a finding. It does not change `RESULT`, it is not counted in
+`SUMMARY`, and a change may be flagged with zero findings.
+
 ### Step 6: Report
 
 Emit this header first, exactly, so `gh-issue-resolver` can read it:
@@ -197,6 +215,7 @@ SUMMARY: important <n> / nit <n> / pre-existing <n>
 INTENT: agreed plan on Issue #<id> | agreed plan (handed over by the user) | Done conditions on Issue #<id> | PR #<n> description | user statement | none (plan conformance not checked)
 BASELINE: <base-ref>@<sha>
 READ: independent | not independent
+HUMAN-REVIEW: none | <category>: <file> — <reason>[; <category>: <file> — <reason>]
 ```
 
 `RESULT` is `FAIL` when there is at least one Important finding, otherwise `PASS`.
@@ -244,3 +263,5 @@ its row (`unchanged since the previous run`); the caller uses that to stop retry
 - **Verify before reporting.** A finding that was not confirmed against the code is dropped
 - **Weakening a check is always Important**, whatever it made pass
 - Nits never fail the review
+- **`HUMAN-REVIEW` is judged by what the change does**, never by its path, and never
+  changes the result

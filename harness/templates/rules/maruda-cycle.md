@@ -21,6 +21,30 @@
   a project that changes it says so in CLAUDE.md.
 - Living docs anytime: `/maruda:spec-doc`. Trends: `/maruda:progress-dashboard`.
 
+## Changes a human must read
+
+Most changes are checked by machines and read by an agent before anyone looks.
+These are the ones a person reads anyway, whoever wrote them and however small
+the diff. Judge by **what the change does, not by the file's name or path** — an
+authorization check lives wherever it was written.
+
+- **Authentication and authorization** — login, sessions, tokens, permission
+  checks, anything that decides who may do what.
+- **Money** — billing, payment, pricing, quotas that cost.
+- **Secrets and cryptography** — keys, credentials, signing, encryption, how
+  secrets are loaded or logged.
+- **Personal data** — collection, storage, export, deletion, masking.
+- **Data migration and destructive operations** — schema changes, backfills,
+  bulk deletes, anything not undone by reverting the commit.
+- **The checks themselves** — CI workflows, hooks, harness and scanner
+  configuration, branch protection, test or lint thresholds.
+- **Dependencies** — a new dependency, a version change, a lockfile rewrite.
+
+`gh-pr-reviewer` reports a change that falls here (`HUMAN-REVIEW:`) and
+`gh-issue-resolver` puts it at the top of the PR. It never blocks the work — it
+says where the person who merges must look. A project adds its own categories
+here; there is no separate path list to keep up to date.
+
 ## Flow — one Issue or several
 
 Three flows. The flow is **not** derived from the dependency graph: ask "do these
