@@ -160,8 +160,8 @@ do not push, open no PR, and report as in 8.7.
 
 **In a batch** (`gh-batch-runner`, where `<base-ref>` is the epic branch and the work is
 committed on that same branch) `git diff <base-ref>...HEAD` is empty by construction. This
-step is not part of the batch's per-Issue pass; reviewing a batch is the batch's own
-concern, not something to improvise here.
+step is not part of the batch's per-Issue pass: `gh-batch-runner` reviews the whole epic
+branch once, against every member's plan, before it opens the PR (its Step 5).
 
 `HUMAN-REVIEW` is not a failure and never blocks. Carry it to the PR body (Step 7) so the
 person who merges knows where to look. Carry `READ: not independent` there too — a review
@@ -320,7 +320,8 @@ For each `regression` finding, in severity order:
    is no PR yet and nothing is pushed here — `gh-batch-runner` pushes the epic branch
    itself, after its whole-branch review. If Step 4.5 ran, the diff being shipped
    is no longer the diff that was reviewed, so re-run `gh-pr-reviewer` on it and treat its
-   classes as in Step 4.5 — in a batch Step 4.5 did not run, and neither does this. Then
+   classes as in Step 4.5 — in a batch Step 4.5 did not run, and neither does this (the
+   batch reviews its branch as a whole). Then
    re-run the diagnosis from 8.2.
 4. If new `regression` findings appear, they count toward the same budget.
 

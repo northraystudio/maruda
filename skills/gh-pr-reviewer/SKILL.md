@@ -7,10 +7,11 @@ description: >
   covers every Done condition, keeps what the plan said must not be cut, and does not
   weaken tests or thresholds; then has the diff read once in a fresh context for bugs.
   Reports findings with `file:line`, classified Important / Nit / Pre-existing, in a
-  fixed header `gh-issue-resolver` reads.
+  fixed header `gh-issue-resolver` and `gh-batch-runner` read.
   Triggers on requests like "review this diff", "review the PR", "PRをレビューして",
   "差分をレビューして", "プラン通りか確認して", "/maruda:gh-pr-reviewer", or when
-  `gh-issue-resolver` reviews its own change before opening a PR.
+  `gh-issue-resolver` reviews its own change, or `gh-batch-runner` a whole epic branch,
+  before opening a PR.
   Does NOT modify code, Issues or PRs — read-only. Produces no JSON.
 ---
 
@@ -64,6 +65,14 @@ gh pr view <n> --json number,title,body,state,baseRefName,headRefName,baseRefOid
 
 An agreed plan and the Issue's Done conditions are used together when both exist: the
 plan is how, the Done conditions are the contract.
+
+**Several Issues at once** (a batch reviewed as one change): collect the most recent
+agreed plan of every Issue named. The scope is the **union** of their 影響範囲 and of what
+each keeps under 削らないもの; every Issue's Done conditions must hold; a file is out of
+scope only if no member's plan covers it. One member's 触らない範囲 or 作らないもの does
+not fail what another member's plan agreed to — an exclusion binds the Issue that wrote
+it. Name all of them on `INTENT:`, and say in a
+finding which Issue's plan or condition it is about.
 
 A plan the user pastes or points to counts as an agreed plan even with no Issue behind it.
 
@@ -206,13 +215,13 @@ This is a flag, not a finding. It does not change `RESULT`, it is not counted in
 
 ### Step 6: Report
 
-Emit this header first, exactly, so `gh-issue-resolver` can read it:
+Emit this header first, exactly, so `gh-issue-resolver` and `gh-batch-runner` can read it:
 
 ```
 <!-- gh-pr-reviewer:result -->
 RESULT: PASS | FAIL
 SUMMARY: important <n> / nit <n> / pre-existing <n>
-INTENT: agreed plan on Issue #<id> | agreed plan (handed over by the user) | Done conditions on Issue #<id> | PR #<n> description | user statement | none (plan conformance not checked)
+INTENT: agreed plan on Issue #<id>[, #<id> …] | agreed plan (handed over by the user) | Done conditions on Issue #<id> | PR #<n> description | user statement | none (plan conformance not checked)
 BASELINE: <base-ref>@<sha>
 READ: independent | not independent
 HUMAN-REVIEW: none | <category>: <file> — <reason>[; <category>: <file> — <reason>]

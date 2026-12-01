@@ -162,8 +162,8 @@ Four rules keep that line where it is:
   or to look closer — never proof that a change is safe. Anything that must
   hold is enforced in CI.
 
-The pre-PR review runs when Issues are resolved one at a time; a batch is not
-yet reviewed per member (#66).
+Issues resolved one at a time are reviewed one at a time. A batch is reviewed
+once as a whole — the epic branch against every member's plan — before its PR.
 
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).

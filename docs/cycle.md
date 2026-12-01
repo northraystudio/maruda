@@ -39,8 +39,9 @@ resolver find the agreed plan months later, so they never change.
 
 Before the PR is opened, `gh-issue-resolver` has the change read against the
 agreed plan by `gh-pr-reviewer`; Important findings are fixed as regressions and
-spend the same three-iteration budget as the loop below. The per-Issue pass of a
-batch (`gh-batch-runner`) does not run this review.
+spend the same three-iteration budget as the loop below. A batch
+(`gh-batch-runner`) is reviewed once as a whole instead: the epic branch against
+every member's plan, before its PR into the integration branch.
 
 The `Resolve ⇄ Diagnose` arrows in the diagram are the autonomous verification
 loop. After opening the PR, `gh-issue-resolver`:
@@ -85,7 +86,7 @@ at the start of every run), lands one commit per Issue on the shared `epic/**`
 branch, verifies that branch as a whole against the integration branch — what
 newly breaks there is the batch's regression and is fixed under the usual
 limits, what already failed goes to `report-to-issues` — and opens a single PR.
-No child PRs; CI and review run once, on the PR into the integration branch.
+No child PRs; CI and the human review run once, on the PR into the integration branch.
 Branch protection does not apply to `epic/**` by design: the gate is that PR.
 
 ## What each skill does
@@ -190,7 +191,7 @@ Branch protection does not apply to `epic/**` by design: the gate is that PR.
   for: the agreed plan, the Issue's Done conditions, or the PR description.
   Plan conformance is its own check; bug-hunting is one read in a fresh
   context. Findings carry `file:line` and a class — **Important** (fixed by the
-  resolver under the regression limits), **Nit** (never blocks),
+  resolver, or by the batch runner, under the regression limits), **Nit** (never blocks),
   **Pre-existing** (handed to `report-to-issues`) — under a fixed
   `<!-- gh-pr-reviewer:result -->` header. A `HUMAN-REVIEW` line names changes a
   person must read whatever the result; the categories live in

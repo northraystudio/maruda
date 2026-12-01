@@ -14,8 +14,9 @@
   agreed plan (`gh-pr-reviewer`) before it opens the PR. What the review calls
   Important is fixed under the same limits as any regression; what it calls
   Pre-existing goes to `report-to-issues`. A review is a reason to fix or to look
-  closer — never evidence that a change is safe. The per-Issue pass of a batch
-  does not run it; a batch's PR is read by CI and by the person who merges.
+  closer — never evidence that a change is safe. A batch is read
+  once as a whole — the epic branch against every member's plan — before its PR
+  into the integration branch, not per Issue.
 - Never relax tests, types, or thresholds to greenwash a check.
 - **Check before building** — before writing code, check in this order and
   stop at the first item that is enough: needed at all → already in this
@@ -47,8 +48,8 @@ authorization check lives wherever it was written.
 - **Dependencies** — a new dependency, a version change, a lockfile rewrite.
 
 `gh-pr-reviewer` reports a change that falls here (`HUMAN-REVIEW:`) and
-`gh-issue-resolver` puts it at the top of the PR (in the individual and stack
-flows; a batch's PR is not flagged automatically). It never blocks the work — it
+`gh-issue-resolver` — or `gh-batch-runner`, for a batch — puts it at the top of
+the PR. It never blocks the work — it
 says where the person who merges must look. A project adds its own categories
 here; there is no separate path list to keep up to date.
 
@@ -73,7 +74,8 @@ CLAUDE.md, so the question is only asked when the answer is not the default.
 - **batch membership is an Epic Issue** holding its members as sub-issues, on the
   branch `epic/<n>-<slug>`. The Epic is generated, not hand-written.
 - **No child PRs inside a batch.** Each Issue lands as its own commit
-  (`<type>(#<n>): ...`); CI and review run once, on the PR into the integration
+  (`<type>(#<n>): ...`), plus fix commits when verification or the review asks
+  for one; CI and the human review run once, on the PR into the integration
   branch.
 - **Verify twice in a batch**: per Issue as usual, then the whole `epic/**`
   branch before opening the integration PR.
