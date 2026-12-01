@@ -4,6 +4,10 @@
 living docs and GitHub-Issue-driven implementation — plus the hooks, rules and
 CI gates that make the *environment* enforce quality, not the prompt.
 
+maruda does not assume a person reads every line an agent writes. It hands the
+agent the implementation, the verification and the first review, puts what must
+be enforced into CI, and draws the line where a person still decides.
+
 日本語版は [README.ja.md](README.ja.md) にあります。
 
 ## Quick start
@@ -67,7 +71,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## What you get
 
-Fourteen skills. The diagnostic ones are read-only — they produce evidence and
+Fifteen skills. The diagnostic and review ones are read-only — they produce evidence and
 never edit code or data.
 
 | Skill | What it does |
@@ -83,7 +87,8 @@ never edit code or data.
 | [rule-proposer](skills/rule-proposer/SKILL.md) | Turns confirmed findings into Semgrep rules with tested fixtures — or says why a finding cannot be a rule; writes only after approval |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | Turns a rough idea into a scoped Issue (Done / Out of scope / Design constraints); splits or files an Epic when it is too big |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Investigates an Issue and posts an agreed plan as a comment |
-| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
+| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, has the change reviewed, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
+| [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | Reads a diff against the agreed plan before the PR — scope, Done conditions, weakened tests — plus one fresh-context bug read; Important / Nit / Pre-existing with `file:line`, and a flag for changes a human must read |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | Ships several planned Issues as one release: an Epic, one commit per Issue on `epic/**`, one PR |
 | [setup](skills/setup/SKILL.md) | Installs the harness through a short interview — languages are asked, never auto-detected |
 
@@ -101,6 +106,7 @@ graph LR
     Plan["🧠 Plan<br/>gh-issue-planner"]
     Resolve["🛠️ Resolve + Verify<br/>gh-issue-resolver"]
     Batch["📦 Batch Run<br/>gh-batch-runner"]
+    Review["👀 Review before PR<br/>gh-pr-reviewer"]
     Rules["📐 Codify<br/>rule-proposer"]
     Triage["🔎 Triage DAST<br/>sakuda-triage"]
 
@@ -118,21 +124,46 @@ graph LR
     Plan -- "Several Issues, one release" --> Batch
     Batch -- "One commit per Issue" --> Resolve
     Batch -- "One PR from epic/**" --> Done
+    Resolve -- "Diff + agreed plan" --> Review
+    Review -- "Important findings only" --> Resolve
     Resolve -- "Re-run diagnosis on the diff" --> Diagnose
     Diagnose -- "Regressions only" --> Resolve
     Resolve -- "PR + Code Changes" --> Done["✅ Verified PR"]
     Visualize -. "Track trends" .-> Done
 ```
 
-Three rules hold it together:
+### Who decides what
 
-- **Diagnosis is read-only.** Reports and Issues are the only output.
+"A person reviewed it, so it is safe" stops being true once agents write most of
+the code — nobody reads every line, and pretending otherwise is the risk. So
+the cycle is built on a different question: **what can be delegated, what must
+be enforced by a machine, and where does a person still have to decide?**
+
+| Step | Who | Bounded by |
+| --- | --- | --- |
+| What to build, and how far | **A person** — approves the Issue and the agreed plan | — |
+| Implementation and tests | The agent | The agreed plan; it never widens the scope |
+| Verification | The agent — re-runs the diagnoses on its own diff | Fixes only what *it* broke, up to 3 iterations; what was already broken becomes an Issue |
+| First review, before the PR | The agent, in a fresh context (`gh-pr-reviewer`) | Reads the diff against the agreed plan; read-only |
+| Secrets, known vulnerability patterns, tests | **CI** — gitleaks, Semgrep, the test suite | Gates, not judgement; never loosened to pass |
+| Changes a human must read | **A person** — flagged at the top of the PR | Auth, money, secrets, personal data, migrations, the checks themselves, dependencies — judged by what the change does, not by its path |
+| Merge | **A person** | You land it, you own it |
+
+Four rules keep that line where it is:
+
+- **Diagnosis and review are read-only.** Reports, findings and Issues are the
+  only output.
 - **Implementation needs an agreed plan** — the comment `gh-issue-planner` posts
   on the Issue. The resolver never widens scope beyond it.
-- **Autonomy is bounded by attribution.** `gh-issue-resolver` re-runs the
-  diagnosis on its own diff and fixes only what *it* broke, up to 3 iterations.
-  Findings that predate the change go to `report-to-issues`, never into the
-  same PR.
+- **Autonomy is bounded by attribution.** `gh-issue-resolver` fixes only what
+  its own change broke. Findings that predate the change go to
+  `report-to-issues`, never into the same PR.
+- **A review is not evidence.** What an agent's review finds is a reason to fix
+  or to look closer — never proof that a change is safe. Anything that must
+  hold is enforced in CI.
+
+The pre-PR review runs when Issues are resolved one at a time; a batch is not
+yet reviewed per member (#66).
 
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).
@@ -222,6 +253,7 @@ Describe the task and the matching skill is applied, or call one directly:
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
 /maruda:gh-issue-resolver #42
+/maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner
 /maruda:setup
 ```

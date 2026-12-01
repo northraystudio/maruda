@@ -5,6 +5,10 @@
 実装を行う Claude Code スキル群と、それを**環境側で**強制するフック・ルール・CI
 ゲートの一式です。
 
+maruda は「エージェントが書いたコードを人が全部読む」ことを前提にしません。
+実装・検証・最初のレビューはエージェントに任せ、守らせるべきことは CI に置き、
+**人が判断する境界線**をはっきり引きます。
+
 English: [README.md](README.md)
 
 ## クイックスタート
@@ -67,7 +71,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## 何が手に入るか
 
-スキルは 14 個。診断系は**読み取り専用**で、証拠を出すだけでコードやデータを
+スキルは 15 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
 書き換えません。
 
 | スキル | 何をするか |
@@ -83,7 +87,8 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 | [rule-proposer](skills/rule-proposer/SKILL.md) | 確定した検出を、fixture でテスト済みの Semgrep ルールにする。ルールにできないものは理由を示す。書き込みは承認後だけ |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | ざっくりした要望を、完了条件・触らない範囲・設計方針の揃った Issue にする。大きすぎれば分割か Epic を提案 |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Issue を調査し、合意プランをコメントとして投稿する |
-| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装して PR を出し、診断を再実行して自分が壊した分だけ直す |
+| [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装し、レビューを通してから PR を出し、診断を再実行して自分が壊した分だけ直す |
+| [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | PR の前に、差分を合意プランと照合する（影響範囲・完了条件・テストの弱体化）。新しい文脈でのバグ読みを 1 回加え、Important / Nit / Pre-existing を `file:line` 付きで出し、人が必ず見る変更に印を付ける |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | 複数の Issue を 1 リリースにまとめる。Epic、`epic/**` に Issue ごと 1 コミット、PR は 1 本 |
 | [setup](skills/setup/SKILL.md) | 短いインタビューでハーネスを導入する。言語は必ず質問し、自動検出しない |
 
@@ -100,6 +105,7 @@ graph LR
     Plan["🧠 計画<br/>gh-issue-planner"]
     Resolve["🛠️ 実装 + 検証<br/>gh-issue-resolver"]
     Batch["📦 まとめて実行<br/>gh-batch-runner"]
+    Review["👀 PR 前のレビュー<br/>gh-pr-reviewer"]
     Rules["📐 ルール化<br/>rule-proposer"]
     Triage["🔎 DAST 精査<br/>sakuda-triage"]
 
@@ -117,20 +123,43 @@ graph LR
     Plan -- "複数 Issue を 1 リリース" --> Batch
     Batch -- "Issue ごと 1 コミット" --> Resolve
     Batch -- "epic/** から PR 1 本" --> Done
+    Resolve -- "差分 + 合意プラン" --> Review
+    Review -- "Important だけ" --> Resolve
     Resolve -- "差分に診断を再実行" --> Diagnose
     Diagnose -- "リグレッションだけ" --> Resolve
     Resolve -- "PR + 変更" --> Done["✅ 検証済み PR"]
     Visualize -. "推移を追う" .-> Done
 ```
 
-支えているのは 3 つのルールです：
+### 誰が何を決めるか
 
-- **診断は読み取り専用。** 出力はレポートと Issue だけ。
+エージェントがコードの大半を書くようになると、「人がレビューしたから安全」は
+成り立ちません。全行を読む人はおらず、読んだことにするほうが危険です。そこで
+このサイクルは、別の問いの上に組んであります。**何を任せられるか。何を機械に
+強制させるか。どこから先は人が決めるのか。**
+
+| 段階 | 誰が | 歯止め |
+| --- | --- | --- |
+| 何を、どこまで作るか | **人** — Issue と合意プランを承認する | — |
+| 実装とテスト | エージェント | 合意プラン。範囲を自分で広げない |
+| 検証 | エージェント — 自分の差分に診断を再実行する | **自分が壊したもの**だけを 3 回まで直す。元から壊れていたものは Issue にする |
+| PR 前の最初のレビュー | 新しい文脈のエージェント（`gh-pr-reviewer`） | 差分を合意プランと照合する。読み取り専用 |
+| 秘密情報、既知の脆弱性パターン、テスト | **CI** — gitleaks、Semgrep、テスト | 判断ではなくゲート。通すために緩めない |
+| 人が必ず見る変更 | **人** — PR の先頭に印が付く | 認証、お金、秘密情報、個人情報、マイグレーション、検査の仕組みそのもの、依存。パス名ではなく、変更の中身で判断する |
+| マージ | **人** | マージした人が責任を持つ |
+
+この線を保っているのは 4 つのルールです：
+
+- **診断とレビューは読み取り専用。** 出力はレポート、所見、Issue だけ。
 - **実装には合意プランが要る。** `gh-issue-planner` が Issue に投稿したコメントが
   それで、resolver はその範囲を越えない。
-- **自律性は帰属で縛る。** `gh-issue-resolver` は自分の差分に診断を再実行し、
-  **自分が壊したもの**だけを 3 回まで直す。元から壊れていたものは
-  `report-to-issues` に渡し、同じ PR では直さない。
+- **自律性は帰属で縛る。** `gh-issue-resolver` が直すのは、自分の変更が壊したもの
+  だけ。元から壊れていたものは `report-to-issues` に渡し、同じ PR では直さない。
+- **レビューは証拠ではない。** エージェントのレビューが見つけたことは「直す理由」
+  「よく見る理由」であって、安全の証明ではない。守らせるべきことは CI で強制する。
+
+PR 前のレビューは、Issue を 1 件ずつ進める場合に走ります。batch では、Issue ごとの
+レビューはまだ入っていません（#66）。
 
 各ステップの詳細、バッチの流れ、各スキルが何を出すか：
 [docs/cycle.md](docs/cycle.md)（英語）。
@@ -221,6 +250,7 @@ claude plugin update maruda@northraystudio        # 次に plugin
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
 /maruda:gh-issue-resolver #42
+/maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner
 /maruda:setup
 ```
