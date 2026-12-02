@@ -461,8 +461,8 @@ only then commits, pushes and opens the Pull Request.
 | 8.6 Out-of-scope findings | Offer to file Issues | Never create Issues. List them in the PR body |
 | 8.7 Stop conditions | Return to the planner | Write `<out-dir>/failure.md` and stop |
 
-The limits do not move: regressions only, three iterations in total across the review
-and the diagnoses, and the plan's 影響範囲 is a wall. Never weaken a test, a type or a
+The limits do not move: regressions only, three iterations in total, and the plan's
+影響範囲 is a wall. Never weaken a test, a type or a
 threshold to pass — the size limit makes that tempting, and it is exactly what the
 person reading the PR will look for.
 
@@ -491,7 +491,7 @@ only what you did and found:
 ## Verification
 - Tests: <command> — <result>
 - gh-pr-reviewer: <PASS | FAIL → PASS (n Important fixed)> — nit <n>, pre-existing <n>; READ: <independent | not independent>
-- <diagnosis>: <result, or "not run — <tool> is not installed">
+- <each diagnosis 8.1 would trigger>: not run (CI scans the PR)
 - Visual verification: not done (unattended run)
 
 ## Findings outside this change's scope (not fixed here)
