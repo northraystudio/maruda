@@ -640,7 +640,7 @@ if command -v ruby >/dev/null 2>&1; then
   awk '$0 == "{{AUTO_TOOLCHAIN_STEPS}}" { print "      - name: toolchain"; print "        run: echo toolchain"; next }
        $0 == "{{AUTO_TEST_COMMANDS}}"   { print "          echo test"; next }
        { print }' "$AUTO_TPL" \
-    | sed -e 's|{{INTEGRATION_BRANCH}}|main|' -e 's|{{AUTO_PLUGIN_REF_COMMENT}}||' -e 's|{{AUTO_PLUGIN_REF}}|maruda--v0.0.0|' -e 's|{{AUTO_PROJECT_TOOLS}}|Bash(npm test)|' \
+    | sed -e 's|{{INTEGRATION_BRANCH}}|main|' -e 's|{{AUTO_PLUGIN_REF_COMMENT}}||' -e 's|{{AUTO_PLUGIN_REF}}|maruda--v0.0.0|' -e 's|{{AUTO_PROJECT_TOOLS}}|Bash(npm test)|' -e 's|{{AUTO_CHECK_COMMANDS}}|npm test|' \
     >"$WORK/auto-rendered.yml"
   check "auto: renders to valid YAML"                     "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$WORK/auto-rendered.yml'"
   check "auto: has exactly the five jobs"                 "[[ \"\$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])[\"jobs\"].keys.join(\",\")' '$WORK/auto-rendered.yml')\" == 'gate,implement,verify,publish,report' ]]"
@@ -659,6 +659,7 @@ check "auto-factory: no placeholder left"              "! grep -qE '(^|[^\$])\{\
 check "auto-factory: plugin pinned to this release"    "grep -qE \"MARUDA_AUTO_PLUGIN_REF: \\\"(maruda--v$PLUGIN_VERSION|[0-9a-f]{40})\\\"( # maruda--v$PLUGIN_VERSION)?\\\$\" '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: verify runs the project's tests"  "grep -qxF '          npm run test' '$AF/.github/workflows/maruda-auto.yml' && grep -qxF '          npm run typecheck' '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: the agent may run those tests"    "grep -qF 'Bash(npm run test),Bash(npm run test *)' '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: the agent is told the exact commands" "grep -qF 'MARUDA_AUTO_CHECK_COMMANDS: \"npm run lint;npm run typecheck;npm run test\"' '$AF/.github/workflows/maruda-auto.yml' && grep -qF 'in/commands.txt' '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: own status row"                   "grep -q '^  auto-factory: written=2' '$WORK/af.out'"
 check "auto-factory: checklist names the App and key"  "grep -q 'MARUDA_AUTO_APP_CLIENT_ID' '$AF/docs/harness-checklist.md' && grep -q 'ANTHROPIC_API_KEY' '$AF/docs/harness-checklist.md'"
 check "auto-factory: checklist warns about protection" "grep -q 'do not use it without branch protection' '$AF/docs/harness-checklist.md'"

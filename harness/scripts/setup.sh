@@ -689,6 +689,7 @@ render_workflow() { # $1: template, $2: destination
         line=${line//\{\{AUTO_PLUGIN_REF_COMMENT\}\}/${AUTO_PLUGIN_REF_COMMENT:-}}
         line=${line//\{\{AUTO_PLUGIN_REF\}\}/${AUTO_PLUGIN_REF:-}}
         line=${line//\{\{AUTO_PROJECT_TOOLS\}\}/${AUTO_PROJECT_TOOLS:-}}
+        line=${line//\{\{AUTO_CHECK_COMMANDS\}\}/${AUTO_CHECK_COMMANDS:-}}
         line=${line//\{\{DEFAULT_BRANCH\}\}/$BRANCH}
         line=${line//\{\{INTEGRATION_BRANCH\}\}/$INTEGRATION_BRANCH}
         printf '%s\n' "$line"
@@ -945,6 +946,7 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
     fi
   fi
   AUTO_PROJECT_TOOLS="$(auto_test_commands | awk '{ printf "%sBash(%s),Bash(%s *)", (NR > 1 ? "," : ""), $0, $0 }')"
+  AUTO_CHECK_COMMANDS="$(auto_test_commands | paste -sd ';' -)"
   mkdir -p "$TARGET/.github/workflows" "$TARGET/.github/scripts"
   af_written=0 af_kept=0 af_proposed=0
   af_count() {
