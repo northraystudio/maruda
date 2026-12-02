@@ -64,7 +64,8 @@ protected_reason() {
     .gemini/* | */.gemini/* | .cursor/* | */.cursor/* | .codex/* | */.codex/* | .windsurf/* | */.windsurf/* | .clinerules/* | */.clinerules/* | .github/copilot*)
       echo "another agent's configuration"; return ;;
     .vscode/* | */.vscode/* | .idea/* | */.idea/* | .zed/* | */.zed/* | .fleet/* | */.fleet/*) echo "editor tasks and settings that run commands"; return ;;
-    .config/lefthook* | */.config/lefthook*) echo "runs commands on checkout or commit (lefthook)"; return ;;
+    .config/lefthook* | */.config/lefthook* | .lefthook/* | */.lefthook/* | .lefthook-local/* | */.lefthook-local/*)
+      echo "runs commands on checkout or commit (lefthook)"; return ;;
     .semgrep/* | */.semgrep/*) echo "scanner rules (.semgrep/)"; return ;;
     .husky/* | */.husky/* | .githooks/* | */.githooks/*) echo "git hooks"; return ;;
     migrations/* | */migrations/*) echo "data migration (migrations/)"; return ;;

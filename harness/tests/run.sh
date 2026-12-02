@@ -578,6 +578,7 @@ gcase "guard: pytest's conftest.py is protected"       1 "mkdir -p tests && prin
 gcase "guard: a package manager dir is protected"      1 "mkdir -p .cargo && printf '[net]\n' >.cargo/config.toml" "" "package manager configuration"
 gcase "guard: .mcp.json is protected"                  1 "printf '{}\n' >.mcp.json" "" "agent instructions or tools"
 gcase "guard: .envrc is protected"                     1 "printf 'export A=1\n' >.envrc" "" "runs commands"
+gcase "guard: lefthook script dirs are protected"    1 "mkdir -p .lefthook/pre-commit && printf 'x\n' >.lefthook/pre-commit/run.sh" "" "lefthook"
 gcase "guard: any lefthook config name is protected"   1 "printf 'x\n' >lefthook.toml" "" "runs commands"
 gcase "guard: another agent's config dir is protected" 1 "mkdir -p .cursor/rules && printf 'x\n' >.cursor/rules/a.mdc" "" "another agent"
 gcase "guard: .cursorrules is protected"               1 "printf 'x\n' >.cursorrules" "" "agent instructions"
