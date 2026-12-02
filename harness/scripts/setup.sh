@@ -39,6 +39,8 @@ Options:
   --no-rules        Skip .claude/rules/maruda-cycle.md
   --no-env-guard    Skip .gitignore/.env.example handling (.env entries and the chosen languages' dependency dirs)
   --pr-agent        Add the advisory PR Agent workflow (qodo-ai/pr-agent; needs the OPENAI_KEY secret; never a required check)
+  --auto-factory    Add the Auto-Factory workflow (an `auto` label lets a small Issue be planned and implemented
+                    unattended, ending in a PR a person merges; needs an API key, a GitHub App and branch protection)
   --protect         Apply branch protection (required status checks) via gh CLI
   --plugin          Register the maruda Claude Code plugin in .claude/settings.json
                     (extraKnownMarketplaces + enabledPlugins), so everyone who clones
@@ -57,6 +59,9 @@ marks them required — pass --protect (needs gh auth + admin) or configure it
 in GitHub settings; the final checklist reports the current state.
 --pr-agent adds .github/workflows/pr-agent.yml + .pr_agent.toml (advisory AI
 review, opt-in; composes with --no-ci, not with --minimal).
+--auto-factory adds .github/workflows/maruda-auto.yml + .github/scripts/maruda-auto-guard.sh
+(opt-in; composes with --no-ci, not with --minimal). The workflow loads the maruda
+plugin at this harness's release tag, or at --plugin-ref when one is given.
 --plugin only records the marketplace and marks the plugin enabled; Claude Code
 does not auto-install from settings, so each user still runs /plugin install once.
 The final checklist prints the exact commands.
@@ -85,6 +90,7 @@ NO_RULES=0
 NO_ENV_GUARD=0
 PROTECT=0
 PR_AGENT=0
+AUTO_FACTORY=0
 PLUGIN=0
 PLUGIN_REF="main"
 WITH_SKILLS=0
@@ -110,6 +116,7 @@ while [[ $# -gt 0 ]]; do
     --no-env-guard)      NO_ENV_GUARD=1; shift ;;
     --protect)           PROTECT=1; shift ;;
     --pr-agent)          PR_AGENT=1; shift ;;
+    --auto-factory)      AUTO_FACTORY=1; shift ;;
     --plugin)      PLUGIN=1; shift ;;
     --plugin-ref)  PLUGIN_REF="$2"; shift 2 ;;
     --with-skills) WITH_SKILLS=1; shift ;;
@@ -127,6 +134,11 @@ fi
 
 if [[ "$PLUGIN" == "1" && "$WITH_SKILLS" == "1" ]]; then
   echo "error: --plugin and --with-skills are two different ways to install the same skills; pick one" >&2
+  exit 1
+fi
+
+if [[ "$AUTO_FACTORY" == "1" && "$MINIMAL" == "1" ]]; then
+  echo "error: --auto-factory cannot be combined with --minimal (it needs a language to run the tests; use --langs, optionally with --no-ci)" >&2
   exit 1
 fi
 
@@ -671,7 +683,13 @@ render_workflow() { # $1: template, $2: destination
       "{{CI_JOBS}}")              printf '%s' "$CI_JOBS" ;;
       "{{SEMGREP_LANG_CONFIGS}}") printf '%s' "$SEMGREP_CONFIGS" ;;
       "{{NODE_AUDIT_JOB}}")       if [[ -n "$NODE_AUDIT_JOB" ]]; then printf '%s\n' "$NODE_AUDIT_JOB"; fi ;;
+      "{{AUTO_TOOLCHAIN_STEPS}}") auto_toolchain_steps ;;
+      "{{AUTO_TEST_COMMANDS}}")   auto_test_commands | sed 's/^/          /' ;;
       *)
+        line=${line//\{\{AUTO_PLUGIN_REF_COMMENT\}\}/${AUTO_PLUGIN_REF_COMMENT:-}}
+        line=${line//\{\{AUTO_PLUGIN_REF\}\}/${AUTO_PLUGIN_REF:-}}
+        line=${line//\{\{AUTO_PROJECT_TOOLS\}\}/${AUTO_PROJECT_TOOLS:-}}
+        line=${line//\{\{AUTO_CHECK_COMMANDS\}\}/${AUTO_CHECK_COMMANDS:-}}
         line=${line//\{\{DEFAULT_BRANCH\}\}/$BRANCH}
         line=${line//\{\{INTEGRATION_BRANCH\}\}/$INTEGRATION_BRANCH}
         printf '%s\n' "$line"
@@ -794,6 +812,159 @@ if [[ "$PR_AGENT" == "1" ]]; then
   ST_PRAGENT="written=$pa_written kept=$pa_kept proposed=$pa_proposed (pr-agent.yml, .pr_agent.toml) — OPENAI_KEY secret REQUIRED; advisory, never a required check"
 fi
 
+# ── Auto-Factory (opt-in; see docs/adr/0008) ──
+# Its own status row: it is neither CI nor advice, and it is never a required check.
+node_run_prefix() { case "$PM" in pnpm) echo "pnpm run" ;; npm) echo "npm run" ;; yarn) echo "yarn" ;; bun) echo "bun run" ;; esac; }
+auto_test_commands() { # the commands verify runs, and the agent may run — one per line
+  # `go vet`, not `go build`: build writes a binary into the tree for a main package,
+  # which would end up in the agent's patch.
+  if has_lang go; then echo "go vet ./..."; echo "go test ./..."; fi
+  if has_lang python; then
+    case "$PY_PM" in
+      uv)     echo "uv run ruff check ."; echo "uv run pytest -q" ;;
+      pip)    echo "ruff check ."; echo "pytest -q" ;;
+      poetry) echo "poetry run ruff check ."; echo "poetry run pytest -q" ;;
+    esac
+  fi
+  if has_lang typescript || has_lang javascript; then
+    local r; r="$(node_run_prefix)"
+    echo "$r lint"
+    if has_lang typescript; then echo "$r typecheck"; fi
+    echo "$r test"
+  fi
+}
+# No dependency cache in these steps, ever: implement and verify run code the agent
+# wrote, and an issues-event run saves into the default branch's cache scope — which
+# ci.yml on main and on every PR would then restore. (setup-python and setup-node
+# without `cache:` do not cache; setup-go, setup-uv and setup-bun do unless told not to.)
+auto_toolchain_steps() { # setup + dependency install, as in ci.yml; same pinned actions
+  if has_lang go; then
+    cat <<'EOF'
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+EOF
+  fi
+  if has_lang python; then
+    case "$PY_PM" in
+      uv) cat <<'EOF'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          enable-cache: false
+      - name: Install Python dependencies
+        run: uv sync
+EOF
+      ;;
+      pip) cat <<'EOF'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          pip install -e .
+          pip install ruff pytest
+EOF
+      ;;
+      poetry) cat <<'EOF'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          pipx install poetry
+          poetry install
+EOF
+      ;;
+    esac
+  fi
+  if has_lang typescript || has_lang javascript; then
+    case "$PM" in
+      pnpm) cat <<'EOF'
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
+EOF
+      ;;
+      npm) cat <<'EOF'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install Node dependencies
+        run: npm ci
+EOF
+      ;;
+      yarn) cat <<'EOF'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install Node dependencies
+        run: yarn install --frozen-lockfile
+EOF
+      ;;
+      bun) cat <<'EOF'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+      - name: Install Node dependencies
+        run: bun install --frozen-lockfile
+EOF
+      ;;
+    esac
+  fi
+}
+ST_AUTO="disabled (opt-in: --auto-factory; unattended plan + implement behind an \`auto\` label)"
+if [[ "$AUTO_FACTORY" == "1" ]]; then
+  # The plugin the workflow loads: this harness's own release, unless pinned explicitly.
+  AUTO_PLUGIN_REF="$PLUGIN_REF"
+  if [[ "$AUTO_PLUGIN_REF" == "main" ]]; then
+    plugin_version="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$HARNESS_ROOT/../.claude-plugin/plugin.json" 2>/dev/null | head -1)"
+    if [[ -n "$plugin_version" ]]; then AUTO_PLUGIN_REF="maruda--v$plugin_version"; fi
+  fi
+  auto_ref_note="" AUTO_PLUGIN_REF_COMMENT=""
+  if command -v git >/dev/null 2>&1; then
+    # Ask for the peeled form too: for an annotated tag only the ^{} line is the commit.
+    if ! ref_found="$(git ls-remote --tags --heads https://github.com/northraystudio/maruda.git "$AUTO_PLUGIN_REF" "$AUTO_PLUGIN_REF^{}" 2>/dev/null)"; then
+      auto_ref_note=" — WARNING: could not check that ref $AUTO_PLUGIN_REF exists"
+    elif [[ -z "$ref_found" ]]; then
+      auto_ref_note=" — WARNING: ref $AUTO_PLUGIN_REF does not exist yet; every run fails at the plugin checkout until it does (set MARUDA_AUTO_PLUGIN_REF)"
+    elif [[ ! "$AUTO_PLUGIN_REF" =~ ^[0-9a-f]{40}$ ]]; then
+      # Pin what the name points to now: a tag or branch can be moved afterwards.
+      # For an annotated tag the peeled (^{}) line is the commit.
+      ref_sha="$(awk '$2 ~ /\^\{\}$/ {print $1; exit}' <<<"$ref_found")"
+      [[ -n "$ref_sha" ]] || ref_sha="$(awk 'NR == 1 {print $1}' <<<"$ref_found")"
+      if [[ "$ref_sha" =~ ^[0-9a-f]{40}$ ]]; then
+        AUTO_PLUGIN_REF_COMMENT=" # $AUTO_PLUGIN_REF"
+        auto_ref_note=" (= $AUTO_PLUGIN_REF)"
+        AUTO_PLUGIN_REF="$ref_sha"
+      fi
+    fi
+  fi
+  AUTO_PROJECT_TOOLS="$(auto_test_commands | awk '{ printf "%sBash(%s),Bash(%s *)", (NR > 1 ? "," : ""), $0, $0 }')"
+  AUTO_CHECK_COMMANDS="$(auto_test_commands | paste -sd ';' -)"
+  mkdir -p "$TARGET/.github/workflows" "$TARGET/.github/scripts"
+  af_written=0 af_kept=0 af_proposed=0
+  af_count() {
+    case "$INSTALL_RESULT" in
+      installed) af_written=$((af_written + 1)) ;;
+      kept)      af_kept=$((af_kept + 1)) ;;
+      proposed)  af_proposed=$((af_proposed + 1)) ;;
+    esac
+  }
+  tmp_af="$(mktemp)"
+  render_workflow "$TEMPLATES/github/maruda-auto.yml" "$tmp_af"
+  install_file "$tmp_af" "$TARGET/.github/workflows/maruda-auto.yml"; af_count
+  rm -f "$tmp_af"
+  install_file "$TEMPLATES/github/maruda-auto-guard.sh" "$TARGET/.github/scripts/maruda-auto-guard.sh"; af_count
+  chmod +x "$TARGET/.github/scripts/maruda-auto-guard.sh" 2>/dev/null || true
+  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection"
+fi
+
 # ── .env guard ───────────────────────────────
 if [[ "$NO_ENV_GUARD" == "1" ]]; then
   ST_ENV="skipped (--no-env-guard)"
@@ -833,14 +1004,26 @@ pr_agent_checklist_items() {
   echo "- [ ] PR Agent: add the repository secret \`OPENAI_KEY\` (Settings → Secrets and variables → Actions) — until set, the \`PR Agent\` workflow fails on every PR (advisory only, never a required check)"
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
 }
+auto_factory_checklist_items() {
+  echo "- [ ] Auto-Factory: **do not use it without branch protection** on \`$INTEGRATION_BRANCH\` — auto PRs are ordinary PRs, and protection is what stops an unreviewed merge"
+  echo "- [ ] Auto-Factory: create a GitHub App (Contents, Pull requests, Issues: read and write; no webhook), install it on this repository only, then add the variable \`MARUDA_AUTO_APP_CLIENT_ID\` and the secret \`MARUDA_AUTO_APP_PRIVATE_KEY\`"
+  echo "- [ ] Auto-Factory: add the secret \`ANTHROPIC_API_KEY\` — a key used only here, in a workspace with a spend limit set at the provider (the workflow's own budget cap does not bind a leaked key)"
+  echo "- [ ] Auto-Factory: create the labels \`auto\`, \`bug\`, \`chore\`, \`docs\`, \`test\`"
+  echo "- [ ] Auto-Factory: confirm CI on pull requests passes no secrets to test steps — an auto PR is a same-repository branch"
+  echo "- [ ] Auto-Factory: review the limits and the plugin ref in the \`env:\` block of \`maruda-auto.yml\`"
+}
 ST_CHECKLIST="skipped (no CI or PR Agent generated)"
-if [[ "$CI_GENERATED" == "1" || "$PR_AGENT" == "1" ]]; then
+if [[ "$CI_GENERATED" == "1" || "$PR_AGENT" == "1" || "$AUTO_FACTORY" == "1" ]]; then
   CHECKLIST="$TARGET/docs/harness-checklist.md"
   if [[ -f "$CHECKLIST" && "$FORCE" != "1" ]]; then
     ST_CHECKLIST="kept existing"
     if [[ "$PR_AGENT" == "1" ]] && ! grep -q OPENAI_KEY "$CHECKLIST"; then
       { echo; pr_agent_checklist_items; } >>"$CHECKLIST"
       ST_CHECKLIST="kept existing (+ PR Agent items appended)"
+    fi
+    if [[ "$AUTO_FACTORY" == "1" ]] && ! grep -q MARUDA_AUTO_APP_CLIENT_ID "$CHECKLIST"; then
+      { echo; auto_factory_checklist_items; } >>"$CHECKLIST"
+      ST_CHECKLIST="kept existing (+ Auto-Factory items appended)"
     fi
   else
     mkdir -p "$TARGET/docs"
@@ -881,6 +1064,7 @@ if [[ "$CI_GENERATED" == "1" || "$PR_AGENT" == "1" ]]; then
       echo "- [ ] Review trivy findings; once triaged, delete \`continue-on-error: true\` in \`security-scan.yml\` (maturity Stage 1)"
       fi
       if [[ "$PR_AGENT" == "1" ]]; then pr_agent_checklist_items; fi
+      if [[ "$AUTO_FACTORY" == "1" ]]; then auto_factory_checklist_items; fi
       echo "- [ ] Restart Claude Code so the hooks load"
       echo "- [ ] Adjust CLAUDE.md commands if the defaults don't match your project"
       echo
@@ -966,6 +1150,7 @@ cat <<EOF
   checklist:  $ST_CHECKLIST
   protection: $ST_PROTECT
   pr-agent:   $ST_PRAGENT
+  auto-factory: $ST_AUTO
   plugin:     $ST_PLUGIN
   env guard:  $ST_ENV
   skills:     $ST_SKILLS

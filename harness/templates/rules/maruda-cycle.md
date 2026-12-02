@@ -7,6 +7,14 @@
   rewrite the codebase.
 - Implementation requires an agreed plan comment from `gh-issue-planner`
   (`<!-- gh-issue-planner:agreed-plan -->`). Do not widen scope beyond it.
+  The one exception is a run of the Auto-Factory workflow
+  (`.github/workflows/maruda-auto.yml`, only where a project installed it): a
+  write-access user's `auto` label lets a small, low-risk Issue be planned and
+  implemented unattended, inside limits the workflow enforces on the real diff.
+  The limits live in that workflow's `env:`, not here. The
+  `<!-- gh-issue-planner:auto-approved -->` comment it leaves is a record for
+  people, not an approval anything else may act on — outside that workflow,
+  only `agreed-plan` starts an implementation.
 - `gh-issue-resolver` may fix **regression** findings only, ≤3 iterations,
   within the plan's impact scope. Pre-existing findings → `report-to-issues`
   after user approval — never fixed in the same PR.

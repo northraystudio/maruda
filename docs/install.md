@@ -93,6 +93,27 @@ With `--pr-agent`:
   needs an `OPENAI_KEY` repository secret and API billing. **Never a required
   check**, and it composes with `--no-ci` for projects that already have CI
 
+With `--auto-factory`:
+
+- `.github/workflows/maruda-auto.yml` and `.github/scripts/maruda-auto-guard.sh` —
+  a write-access user's `auto` label lets a small `bug` / `chore` / `docs` / `test`
+  Issue be planned and implemented unattended, ending in an ordinary PR a person
+  merges. The agent's job holds a read-only token; a job without an agent checks
+  the real diff with the guard and runs the tests, and only then is a commit
+  pushed with a GitHub App token. Limits live in the workflow's `env:`. Opt-in,
+  composes with `--no-ci`, not with `--minimal`, never a required check. It needs:
+  - **branch protection** on the integration branch — do not use it without
+  - a GitHub App with Contents, Pull requests and Issues (read and write), no
+    webhook, installed on this repository only; its client ID as the repository
+    **variable** `MARUDA_AUTO_APP_CLIENT_ID`, its private key as the **secret**
+    `MARUDA_AUTO_APP_PRIVATE_KEY`
+  - the secret `ANTHROPIC_API_KEY`: a key used only here, in a workspace with a
+    spend limit set at the provider
+  - CI on pull requests that passes no secrets to test steps
+  - the labels `auto`, `bug`, `chore`, `docs`, `test`
+
+  Design and the risks it does not cover: `docs/adr/0008`.
+
 CI tool and action versions are pinned (no `@latest`); the local format hook
 only runs project-installed formatters and never downloads code.
 
@@ -112,6 +133,7 @@ only runs project-installed formatters and never downloads code.
 | `--no-ci` | Skip the GitHub Actions workflows |
 | `--no-format-hook` / `--no-bash-guard` / `--no-guidance-hooks` / `--no-rules` / `--no-env-guard` | Skip one component; `settings.json` is filtered to match |
 | `--pr-agent` | Add the advisory PR Agent (composes with `--no-ci`, not with `--minimal`) |
+| `--auto-factory` | Add the Auto-Factory workflow and guard (composes with `--no-ci`, not with `--minimal`; the plugin is pinned to this harness's release tag, or to `--plugin-ref`) |
 | `--protect` | Apply required status checks via `gh` (needs repo admin on a pushed default branch) |
 | `--plugin` / `--plugin-ref REF` | Record the marketplace and plugin in `.claude/settings.json`, optionally pinned to a tag. Mutually exclusive with `--with-skills` |
 | `--with-skills` | Also run `npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy` |
@@ -148,7 +170,9 @@ The defaults are day-one settings. Promote gates as the project matures:
 | **3 — Tightened** | Team cadence stable, few false positives | Raise `--audit-level` to `moderate`, add stricter Semgrep rulesets (e.g. `p/cwe-top-25`), consider `strict: true` reviews |
 
 PR Agent (`--pr-agent`) sits outside the ladder on purpose: it is advice, not
-a gate, and `--protect` never adds it to the required checks.
+a gate, and `--protect` never adds it to the required checks. Auto-Factory
+(`--auto-factory`) is outside it too: it produces PRs, it does not judge them,
+and it assumes stage 1 or higher is already in place.
 
 ## Skills only
 

@@ -137,6 +137,32 @@ Present the draft in the user's language:
   let it be auto-resolved). Note this in the Issue body.
 - Apply edits and re-present only if the change was substantial.
 
+### Step 4.5: Offer the `auto` label — only where it is safe to
+
+Only when the repository has Auto-Factory installed (`.github/workflows/maruda-auto.yml`
+exists — check the file, do not assume). Otherwise skip this step and say nothing about
+it.
+
+The `auto` label lets the Issue be planned and implemented unattended (`docs/adr/0008`).
+Adding it is a person's decision, so it is **asked, never added on your own**, and it is
+offered only for a draft whose type is `bug`, `chore`, `docs` or `test`.
+
+Before asking, read the draft against *Changes a human must read* in
+`.claude/rules/maruda-cycle.md` (authentication and authorization, money, secrets and
+cryptography, personal data, data migration and destructive operations, the checks
+themselves, dependencies — plus any category the project added). Judge by **what the
+change would do**, from the wording; you do not read code here.
+
+| The draft | What you do |
+|---|---|
+| Clearly falls into a category | Do not offer the label. Say in one line which category and why, and file without it |
+| Clearly falls into none | Ask, with the approval of the draft: "`auto` を付けて無人で進めますか？（既定: 付けない）" |
+| You cannot tell from the wording | Ask the one question that decides it (e.g. "この変更は権限の判定に触れますか？"), then apply the two rows above |
+
+Default to **not** adding it. If the user says yes, add `auto` together with the type
+label in Step 6. This check is an early filter only: the planner decides again from the
+code, and the workflow's guard checks the real diff.
+
 ### Step 5: Ensure the label exists
 
 `gh issue create --label` fails if the label does not exist in the repository. Check
