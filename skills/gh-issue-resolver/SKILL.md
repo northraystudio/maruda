@@ -452,7 +452,7 @@ only then commits, pushes and opens the Pull Request.
 | 1 Plan | The agreed-plan comment on the Issue | `<out-dir>/plan.md`, written by the planner in this run. Do not read the Issue or its comments. If `<out-dir>/verdict` is not `eligible`, stop — there is nothing to implement |
 | 2 Branch and worktree | A feature branch and a worktree | Neither. Work in the checkout as it is; it is already the frozen base |
 | 3 Implementation | As planned | The same — inside the plan's 影響範囲, and inside `max_files` / `max_lines` from `<in-dir>/limits.txt` |
-| 4 Tests | Run them | Run them with the project's commands. **If the tests cannot be run at all, stop as a failure** — an unverified change is never handed over |
+| 4 Tests | Run them | Run **exactly** the commands in `<in-dir>/commands.txt`, one per line (arguments may be appended). Another spelling of the same command is refused by the runner. **If the tests cannot be run at all, stop as a failure** — an unverified change is never handed over |
 | 4.5 Review | Commit, then `gh-pr-reviewer` | **Do not commit.** Run `gh-pr-reviewer` on the working tree (it reads uncommitted work and says so) against the plan in `<out-dir>/plan.md`. Fix Important findings under the usual rules |
 | 5 Teardown | Remove the worktree | Skip |
 | 6 Visual verification | Run the app and look | Skip, and say so in the PR body — nobody looked |

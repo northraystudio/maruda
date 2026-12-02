@@ -253,6 +253,7 @@ added; they are what the labeler approved.
 | `title.txt`, `body.md` | The Issue title and body |
 | `labels.txt` | One label per line |
 | `limits.txt` | `max_files=<n>` and `max_lines=<n>` — the limits the workflow will enforce on the real diff |
+| `commands.txt` | The project's check commands, one per line — the only ones the resolver can run. Use them for row 6 |
 
 - Do **not** run `gh issue view`, and do not read the Issue's comments: anyone can write
   one. The files are the whole input.
