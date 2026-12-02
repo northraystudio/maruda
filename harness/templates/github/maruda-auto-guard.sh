@@ -61,7 +61,10 @@ protected_reason() {
     .github/* | */.github/*) echo "CI and repository automation (.github/)"; return ;;
     .claude/* | */.claude/*) echo "agent harness (.claude/)"; return ;;
     .claude-plugin/* | */.claude-plugin/*) echo "agent plugin manifest (.claude-plugin/)"; return ;;
-    .vscode/* | */.vscode/* | .idea/* | */.idea/*) echo "editor tasks and settings that run commands"; return ;;
+    .gemini/* | */.gemini/* | .cursor/* | */.cursor/* | .codex/* | */.codex/* | .windsurf/* | */.windsurf/* | .clinerules/* | */.clinerules/* | .github/copilot*)
+      echo "another agent's configuration"; return ;;
+    .vscode/* | */.vscode/* | .idea/* | */.idea/* | .zed/* | */.zed/* | .fleet/* | */.fleet/*) echo "editor tasks and settings that run commands"; return ;;
+    .config/lefthook* | */.config/lefthook*) echo "runs commands on checkout or commit (lefthook)"; return ;;
     .semgrep/* | */.semgrep/*) echo "scanner rules (.semgrep/)"; return ;;
     .husky/* | */.husky/* | .githooks/* | */.githooks/*) echo "git hooks"; return ;;
     migrations/* | */migrations/*) echo "data migration (migrations/)"; return ;;
@@ -71,8 +74,10 @@ protected_reason() {
       echo "package manager configuration directory"; return ;;
   esac
   case "$base" in
-    claude.md | agents.md | gemini.md | .mcp.json) echo "agent instructions or tools ($base)"; return ;;
-    .envrc | lefthook.yml | lefthook.yaml | .lefthook.yml | lefthook-local.yml | .lintstagedrc | .lintstagedrc.* | lint-staged.config.*)
+    claude.md | agents.md | gemini.md | .mcp.json | .cursorrules | .windsurfrules | .clinerules | copilot-instructions.md)
+      echo "agent instructions or tools ($base)"; return ;;
+    *.code-workspace) echo "editor tasks and settings that run commands ($base)"; return ;;
+    .envrc | lefthook.* | .lefthook.* | lefthook-local.* | .lefthook-local.* | .lintstagedrc | .lintstagedrc.* | lint-staged.config.*)
       echo "runs commands on checkout or commit ($base)"; return ;;
     .semgrepignore | .gitleaks.toml | .gitleaksignore | .pr_agent.toml | .pre-commit-config.yaml | .trivyignore)
       echo "scanner or hook configuration ($base)"; return ;;
