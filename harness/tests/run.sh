@@ -594,7 +594,8 @@ auto_job() { awk -v from="── $1 ──" -v to="── $2 ──" 'index($0, 
 check "auto: the only trigger is issues.labeled"          "[[ \"\$(awk '/^on:/{f=1;next} /^[a-z#]/{f=0} f' '$AUTO_TPL' | tr -d ' \n')\" == 'issues:types:[labeled]' ]]"
 check "auto: no comment, schedule or dispatch trigger"    "! grep -qE '^[[:space:]]*(issue_comment|schedule|workflow_dispatch|pull_request_target|workflow_run):' '$AUTO_TPL'"
 check "auto: top-level permissions are empty"             "grep -qxF 'permissions: {}' '$AUTO_TPL'"
-check "auto: every job requires the auto label via gate"  "grep -qF \"if: github.event.label.name == 'auto'\" '$AUTO_TPL'"
+check "auto: gate requires the auto label"               "auto_job gate implement | grep -qF \"if: github.event.label.name == 'auto'\""
+check "auto: only auto runs share a concurrency group"     "grep -qF \"github.event.label.name == 'auto' && 'auto' || github.run_id\" '$AUTO_TPL'"
 check "auto: the agent job has contents: read only"       "[[ \"\$(auto_job implement verify | awk '/^    permissions:/{f=1;next} f && /^      [a-z-]+:/{print; next} f{exit}' | tr -d ' ')\" == 'contents:read' ]]"
 check "auto: the agent job never sees the App key"        "! auto_job implement verify | grep -q 'MARUDA_AUTO_APP_PRIVATE_KEY'"
 check "auto: the verify job references no secret"         "! auto_job verify publish | grep -q 'secrets\\.'"
@@ -608,6 +609,8 @@ check "auto: network tools are removed from the agent"    "auto_job implement ve
 check "auto: turns and spend are capped"                  "auto_job implement verify | grep -q -- '--max-turns' && auto_job implement verify | grep -q -- '--max-budget-usd'"
 check "auto: limits are set once, in the top-level env"   "[[ \$(grep -cE '^[[:space:]]+MARUDA_AUTO_MAX_(FILES|LINES|PATCH_BYTES): ' '$AUTO_TPL') -eq 3 ]]"
 check "auto: nothing from the Issue is in the prompt"     "! awk '/^          prompt: \\|/{f=1;next} f && /^      - name:/{f=0} f' '$AUTO_TPL' | grep -q 'github\\.event\\.issue'"
+check "auto: issue title/body appear only as env values" "! grep -E 'github\\.event\\.issue\\.(title|body)' '$AUTO_TPL' | grep -vqE '^[[:space:]]+[A-Z_]+: \\\$\\{\\{ github\\.event\\.issue\\.(title|body) \\}\\}\$'"
+check "auto: the guard is copied before the patch is applied" "[[ \$(auto_job verify publish | grep -n 'cp .github/scripts/maruda-auto-guard.sh' | cut -d: -f1) -lt \$(auto_job verify publish | grep -n 'apply --index' | head -1 | cut -d: -f1) ]]"
 check "auto: issue text reaches scripts only through env" "! grep -E '^[[:space:]]+(run:|[^#]*\\\$\\{\\{ *github\\.event\\.issue\\.(title|body))' '$AUTO_TPL' | grep -v '^[[:space:]]*[A-Z_]*: ' | grep -q 'github.event.issue.\\(title\\|body\\)'"
 check "auto: the guard runs from the base, before tests"  "[[ \$(auto_job verify publish | grep -n 'maruda-auto-guard.sh\" \"\$BASE_SHA\"' | cut -d: -f1) -lt \$(auto_job verify publish | grep -n '{{AUTO_TEST_COMMANDS}}' | cut -d: -f1) ]]"
 check "auto: publish pushes without force"                "! auto_job publish report | grep -qE 'push .*(--force|-f |\\+HEAD)'"
@@ -629,6 +632,7 @@ if command -v ruby >/dev/null 2>&1; then
   check "auto: renders to valid YAML"                     "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$WORK/auto-rendered.yml'"
   check "auto: has exactly the five jobs"                 "[[ \"\$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])[\"jobs\"].keys.join(\",\")' '$WORK/auto-rendered.yml')\" == 'gate,implement,verify,publish,report' ]]"
   check "auto: no placeholder is left after rendering"    "! grep -qE '(^|[^\\$])\\{\\{[A-Z_]+\\}\\}' '$WORK/auto-rendered.yml'"
+  check "auto: every other job needs gate"                  "( for j in implement verify publish report; do ruby -ryaml -e 'y=YAML.load_file(ARGV[0]); n=Array(y[\"jobs\"][ARGV[1]][\"needs\"]); exit(n.include?(\"gate\") ? 0 : 1)' '$WORK/auto-rendered.yml' \$j || exit 1; done )"
 fi
 
 # ── 14. --auto-factory (opt-in install) ──────
@@ -645,6 +649,13 @@ check "auto-factory: the agent may run those tests"    "grep -qF 'Bash(npm run t
 check "auto-factory: own status row"                   "grep -q '^  auto-factory: written=2' '$WORK/af.out'"
 check "auto-factory: checklist names the App and key"  "grep -q 'MARUDA_AUTO_APP_CLIENT_ID' '$AF/docs/harness-checklist.md' && grep -q 'ANTHROPIC_API_KEY' '$AF/docs/harness-checklist.md'"
 check "auto-factory: checklist warns about protection" "grep -q 'do not use it without branch protection' '$AF/docs/harness-checklist.md'"
+check "auto-factory: checklist names the labels"       "grep -q 'create the labels \`auto\`, \`bug\`, \`chore\`, \`docs\`, \`test\`' '$AF/docs/harness-checklist.md'"
+check "auto-factory: checklist asks for secret-free PR CI" "grep -q 'passes no secrets to test steps' '$AF/docs/harness-checklist.md'"
+check "auto-factory: no dependency cache in agent-run jobs" "! grep -qE '^[[:space:]]+cache: (npm|pnpm|yarn|true)' '$AF/.github/workflows/maruda-auto.yml'"
+mkdir -p "$WORK/af-gopy"; bash "$SETUP" --target "$WORK/af-gopy" --langs go,python --python-pm uv --no-ci --auto-factory >/dev/null 2>&1
+check "auto-factory: setup-go caching is off"          "grep -A3 'actions/setup-go@' '$WORK/af-gopy/.github/workflows/maruda-auto.yml' | grep -qx '          cache: false'"
+check "auto-factory: setup-uv caching is off"          "grep -A2 'astral-sh/setup-uv@' '$WORK/af-gopy/.github/workflows/maruda-auto.yml' | grep -qx '          enable-cache: false'"
+check "auto-factory: go is vetted, never built into the tree" "grep -qxF '          go vet ./...' '$WORK/af-gopy/.github/workflows/maruda-auto.yml' && ! grep -qF 'go build ./...' '$WORK/af-gopy/.github/workflows/maruda-auto.yml'"
 if command -v ruby >/dev/null 2>&1; then
   check "auto-factory: installed workflow is valid YAML" "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$AF/.github/workflows/maruda-auto.yml'"
 fi

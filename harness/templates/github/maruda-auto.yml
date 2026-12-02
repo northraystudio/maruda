@@ -28,8 +28,11 @@ on:
 # Nothing is granted here; each job states the least it needs.
 permissions: {}
 
+# Every label added to the Issue starts this workflow (and is skipped unless it is
+# `auto`). Only `auto` runs share a group: otherwise an Issue filed with several labels
+# could have its `auto` run cancelled while still pending, by a skipped sibling.
 concurrency:
-  group: maruda-auto-${{ github.event.issue.number }}
+  group: maruda-auto-${{ github.event.issue.number }}-${{ github.event.label.name == 'auto' && 'auto' || github.run_id }}
   cancel-in-progress: false
 
 # The one place limits are set. The guard, the planner and the prompt all read
@@ -113,8 +116,12 @@ jobs:
           [[ "$open_blockers" == "0" ]] || stop "未解決の blocked_by があります、または確認できませんでした (open or unreadable blocked_by: $open_blockers)"
 
           # 5. Not already attempted. The workflow never deletes a branch: a person does.
-          existing="$(gh api "repos/$REPO/git/matching-refs/heads/$branch" --jq 'length' 2>/dev/null || echo unknown)"
-          [[ "$existing" == "0" ]] || stop "ブランチ $branch が既にあります。削除してから auto を付け直してください (the branch already exists; delete it, then re-label)"
+          # Exact lookups: `matching-refs` is a prefix match and would also hit fix/1-auto-x.
+          if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
+            stop "ブランチ $branch が既にあります。削除してから auto を付け直してください (the branch already exists; delete it, then re-label)"
+          fi
+          open_prs="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$branch" --jq 'length' 2>/dev/null || echo unknown)"
+          [[ "$open_prs" == "0" ]] || stop "ブランチ $branch の PR が既に開いています (an auto PR for this Issue is already open: $open_prs)"
 
           # 6. Freeze the base commit.
           base_sha="$(gh api "repos/$REPO/git/ref/heads/$MARUDA_AUTO_BASE_BRANCH" --jq .object.sha)"
@@ -145,8 +152,10 @@ jobs:
           mkdir -p in
           printf '%s\n' "$ISSUE" >in/number
           printf '%s\n' "$ISSUE_TYPE" >in/type
-          printf '%s\n' "$ISSUE_TITLE" | head -c 500 >in/title.txt
-          printf '%s\n' "$ISSUE_BODY" | head -c 60000 >in/body.md
+          # Truncated with parameter expansion, not `| head -c`: under pipefail, printf
+          # would die of SIGPIPE on a long body and fail the step.
+          printf '%s\n' "${ISSUE_TITLE:0:500}" >in/title.txt
+          printf '%s\n' "${ISSUE_BODY:0:60000}" >in/body.md
           jq -r '.[]' <<<"$LABELS_JSON" >in/labels.txt
           {
             echo "max_files=$MARUDA_AUTO_MAX_FILES"
@@ -407,8 +416,9 @@ jobs:
           case "$perm" in admin | maintain | write) ;; *) echo "publish: the labeler no longer has write access"; exit 1 ;; esac
           open_blockers="$(gh api "repos/$REPO/issues/$ISSUE/dependencies/blocked_by" --jq '[.[] | select(.state == "open")] | length' 2>/dev/null || echo unknown)"
           [[ "$open_blockers" == "0" ]] || { echo "publish: an open blocked_by appeared during the run"; exit 1; }
-          # Cut by characters, not bytes: a title in Japanese must not end in half a character.
-          jq -r .title <<<"$issue" | tr -d '\r\n' | LC_ALL=C.UTF-8 cut -c1-100 >"$RUNNER_TEMP/title.txt"
+          # Cut by characters, not bytes (GNU cut -c counts bytes): jq slices by code point,
+          # so a title in Japanese never ends in half a character.
+          jq -r '.title | gsub("[\\r\\n]"; " ") | .[:100]' <<<"$issue" >"$RUNNER_TEMP/title.txt"
 
       - name: Check out the frozen base, clean
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -464,7 +474,10 @@ jobs:
           # Agent-written text is published with a token that can write. Break every
           # "#123" and "@name" with a zero-width space so it cannot close another
           # Issue or notify anyone: the only closing reference is the one written here.
-          neutralise() { sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' "$1"; }
+          neutralise() {
+            sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' \
+                   -e 's#/(issues|pull)/([0-9])#/\1/\xE2\x80\x8B\2#g' -e 's/\b(GH)-([0-9])/\1-\xE2\x80\x8B\2/g' "$1"
+          }
           echo "stage=push" >>"$GITHUB_OUTPUT"
           # No force: if the branch appeared meanwhile, this fails and nothing is overwritten.
           git -c core.hooksPath=/dev/null push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
@@ -552,6 +565,8 @@ jobs:
               printf -- '- 止まった場所: gate（実行に失敗しました）\n'
             elif [[ "$GATE_PROCEED" != "true" ]]; then
               printf -- '- 止まった場所: gate\n- 理由: %s\n' "$GATE_REASON"
+            elif [[ "$IMPLEMENT_RESULT" != "success" && "$VERDICT" != "not-eligible" ]]; then
+              printf -- '- 止まった場所: implement（ジョブ自体が失敗しました。実行ログを確認してください）\n'
             elif [[ "$VERDICT" == "not-eligible" ]]; then
               printf -- '- 止まった場所: planner の判定（自動承認の条件を満たしません）\n'
               printf -- '- 下のプランと合否表を確認し、進める場合は通常の `gh-issue-planner` で承認してください。\n'
