@@ -437,6 +437,7 @@ jobs:
     outputs:
       pr_url: ${{ steps.pr.outputs.url }}
       stage: ${{ steps.pr.outputs.stage }}
+      reason: ${{ steps.recheck.outputs.reason }}
     env:
       REPO: ${{ github.repository }}
       ISSUE: ${{ github.event.issue.number }}
@@ -445,21 +446,24 @@ jobs:
       ISSUE_TYPE: ${{ needs.gate.outputs.type }}
     steps:
       - name: Is the Issue still what was approved?
+        id: recheck
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SENDER: ${{ github.event.sender.login }}
           FROZEN_SHA256: ${{ needs.gate.outputs.input_sha256 }}
         run: |
           set -euo pipefail
+          # Say exactly why on the Issue: the report job reads this output.
+          refuse() { echo "reason=$1" >>"$GITHUB_OUTPUT"; echo "publish: $1"; exit 1; }
           issue="$(gh api "repos/$REPO/issues/$ISSUE")"
-          [[ "$(jq -r .state <<<"$issue")" == "open" ]] || { echo "publish: the Issue was closed during the run"; exit 1; }
-          jq -e 'any(.labels[]; .name == "auto")' <<<"$issue" >/dev/null || { echo "publish: the auto label was removed during the run"; exit 1; }
+          [[ "$(jq -r .state <<<"$issue")" == "open" ]] || refuse "the Issue was closed during the run"
+          jq -e 'any(.labels[]; .name == "auto")' <<<"$issue" >/dev/null || refuse "the auto label was removed during the run"
           now="$(printf '%s\n%s' "$(jq -r .title <<<"$issue")" "$(jq -r '.body // ""' <<<"$issue")" | sha256sum | cut -d' ' -f1)"
-          [[ "$now" == "$FROZEN_SHA256" ]] || { echo "publish: the Issue title or body was edited after the label was added"; exit 1; }
+          [[ "$now" == "$FROZEN_SHA256" ]] || refuse "the Issue title or body was edited after the label was added"
           perm="$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null || echo none)"
-          case "$perm" in admin | maintain | write) ;; *) echo "publish: the labeler no longer has write access"; exit 1 ;; esac
+          case "$perm" in admin | maintain | write) ;; *) refuse "the labeler no longer has write access" ;; esac
           open_blockers="$(gh api "repos/$REPO/issues/$ISSUE/dependencies/blocked_by" --jq '[.[] | select(.state == "open")] | length' 2>/dev/null || echo unknown)"
-          [[ "$open_blockers" == "0" ]] || { echo "publish: an open blocked_by appeared during the run"; exit 1; }
+          [[ "$open_blockers" == "0" ]] || refuse "an open blocked_by appeared during the run"
           # Cut by characters, not bytes (GNU cut -c counts bytes): jq slices by code point,
           # so a title in Japanese never ends in half a character.
           jq -r '.title | gsub("[\\r\\n]"; " ") | .[:100]' <<<"$issue" \
@@ -469,7 +473,7 @@ jobs:
           jq -e --arg t "$ISSUE_TYPE" '
             ([.labels[].name] | map(select(. == "bug" or . == "chore" or . == "docs" or . == "test"))) == [$t]
             and (any(.labels[]; .name == "feature" or .name == "enhancement" or .name == "epic") | not)
-          ' <<<"$issue" >/dev/null || { echo "publish: the Issue's type labels changed during the run"; exit 1; }
+          ' <<<"$issue" >/dev/null || refuse "the Issue's type labels changed during the run"
 
       - name: Check out the frozen base, clean
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -602,6 +606,7 @@ jobs:
           VERIFY_RESULT: ${{ needs.verify.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           PUBLISH_STAGE: ${{ needs.publish.outputs.stage }}
+          PUBLISH_REASON: ${{ needs.publish.outputs.reason }}
           BRANCH: ${{ needs.gate.outputs.branch }}
         run: |
           set -euo pipefail
@@ -633,8 +638,10 @@ jobs:
             elif [[ "$PUBLISH_STAGE" == "pr" || "$PUBLISH_STAGE" == "comment" ]]; then
               printf -- '- 止まった場所: publish（ブランチ `%s` は push 済みですが、PR の作成または記録に失敗しました）\n' "$BRANCH"
               printf -- '- ブランチを確認し、PR を手動で作成するか、ブランチを削除してください。\n'
+            elif [[ -n "$PUBLISH_REASON" ]]; then
+              printf -- '- 止まった場所: publish（変更は push されていません）\n- 理由: %s\n' "$PUBLISH_REASON"
             else
-              printf -- '- 止まった場所: publish（Issue がラベル付与後に変更された、GitHub App の設定が無い、ブランチが既にある、など）。変更は push されていません。\n'
+              printf -- '- 止まった場所: publish（GitHub App の設定が無い、ブランチが既にある、など）。変更は push されていません。\n'
             fi
             printf -- '- 実行ログ: %s\n' "$RUN_URL"
             printf -- '- やり直すには、原因を直してから `auto` ラベルを付け直してください。\n'

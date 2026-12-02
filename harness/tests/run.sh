@@ -634,6 +634,7 @@ check "auto: agent text cannot carry a handoff marker"  "[[ \$(grep -cF \"'s/<!-
 check "auto: a guard refusal fails verify (pipefail, no || true)" "auto_job verify publish | awk '/Apply the patch and run the guard/{f=1} f && /- name: Run the project/{exit} f' | grep -q 'set -euo pipefail' && ! auto_job verify publish | awk '/Apply the patch and run the guard/{f=1} f && /- name: Run the project/{exit} f' | grep -q '|| true'"
 check "auto: a recent edit by a non-writer stops the gate" "auto_job gate implement | grep -q 'lastEditedAt' && auto_job gate implement | grep -q 'recently edited by a non-writer'"
 check "auto: git cannot write files through --output"   "auto_job implement verify | grep -qF 'Bash(git diff *--output*)'"
+check "auto: a publish refusal reaches the Issue with its reason" "auto_job publish report | grep -q 'refuse \"the Issue title or body was edited after the label was added\"' && auto_job report zzz | grep -qF 'PUBLISH_REASON: \${{ needs.publish.outputs.reason }}'"
 check "auto: publish re-checks the type labels"          "auto_job publish report | grep -q \"the Issue's type labels changed during the run\""
 check "auto: the only closing reference is the workflow's" "[[ \$(grep -c \"Closes #%s\" '$AUTO_TPL') -eq 1 ]]"
 check "auto: the report job runs whatever happened"       "auto_job report zzz | grep -qF 'if: always()'"
