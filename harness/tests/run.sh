@@ -537,6 +537,7 @@ gcase() { # $1 description, $2 expected exit (0|1), $3 commands run inside a cop
   ( cd "$dir" && env ${4:-} bash "$GUARD" HEAD ) >"$dir.out" 2>&1 || rc=$?
   if [[ "$rc" != "$2" ]]; then bad "$1 (exit $rc, wanted $2: $(tail -1 "$dir.out"))"
   elif [[ -n "${5:-}" ]] && ! grep -qE -- "$5" "$dir.out"; then bad "$1 (right exit, wrong reason: $(head -1 "$dir.out"))"
+  elif [[ "$2" == "1" ]] && ! grep -v 'REFUSED' "$dir.out" | grep -q '^guard: .'; then bad "$1 (refused without a reason)"
   else ok "$1"; fi
 }
 gcase "guard: a small text change passes"              0 "printf 'three\n' >>src/a.txt; printf 'more\n' >>docs/guide.md"
@@ -585,7 +586,6 @@ gcase "guard: a raised file limit is honoured"         0 "for i in 1 2 3 4 5 6; 
 check "guard: usage error without a base"              "! bash '$GUARD' >/dev/null 2>&1"
 check "guard: an unknown base commit is a usage error" "( cd '$GBASE' && bash '$GUARD' 0000000000000000000000000000000000000000 >/dev/null 2>&1; [[ \$? -eq 2 ]] )"
 check "guard: a non-numeric limit is a usage error"    "( cd '$GBASE' && MARUDA_AUTO_MAX_FILES=many bash '$GUARD' HEAD >/dev/null 2>&1; [[ \$? -eq 2 ]] )"
-check "guard: every refusal is explained"              "grep -q '^guard: .*protected' '$WORK'/guard-*.out"
 
 # ── 13. Auto-Factory workflow template (static contract) ───
 AUTO_TPL="$ROOT/harness/templates/github/maruda-auto.yml"
@@ -619,6 +619,8 @@ check "auto: no git command reads the agent's checkout"   "! auto_job implement 
 check "auto: the agent may not edit .git or the input"    "auto_job implement verify | grep -qF 'Edit(.git/**)' && auto_job implement verify | grep -qF 'Edit(.maruda-auto/in/**)'"
 check "auto: agent text in the PR body is neutralised"    "auto_job publish report | grep -qF 'neutralise \"\$out/pr-body.md\"' && ! auto_job publish report | grep -qF 'cat \"\$out/pr-body.md\"'"
 check "auto: agent text in the Issue comment is neutralised" "auto_job publish report | grep -qF 'neutralise \"\$out/plan.md\"' && ! grep -qF 'cat \"\$out/plan.md\"' '$AUTO_TPL'"
+check "auto: agent text cannot carry a handoff marker"  "[[ \$(grep -c 's/<!--/' '$AUTO_TPL') -eq 2 ]]"
+check "auto: publish re-checks the type labels"          "auto_job publish report | grep -q \"the Issue's type labels changed during the run\""
 check "auto: the only closing reference is the workflow's" "[[ \$(grep -c \"Closes #%s\" '$AUTO_TPL') -eq 1 ]]"
 check "auto: the report job runs whatever happened"       "auto_job report zzz | grep -qF 'if: always()'"
 check "auto: no draft PR, the PR is labelled auto"        "auto_job publish report | grep -q -- '--label auto' && ! grep -q -- '--draft' '$AUTO_TPL'"
@@ -651,7 +653,9 @@ check "auto-factory: checklist names the App and key"  "grep -q 'MARUDA_AUTO_APP
 check "auto-factory: checklist warns about protection" "grep -q 'do not use it without branch protection' '$AF/docs/harness-checklist.md'"
 check "auto-factory: checklist names the labels"       "grep -q 'create the labels \`auto\`, \`bug\`, \`chore\`, \`docs\`, \`test\`' '$AF/docs/harness-checklist.md'"
 check "auto-factory: checklist asks for secret-free PR CI" "grep -q 'passes no secrets to test steps' '$AF/docs/harness-checklist.md'"
-check "auto-factory: no dependency cache in agent-run jobs" "! grep -qE '^[[:space:]]+cache: (npm|pnpm|yarn|true)' '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: no dependency cache in agent-run jobs" "! grep -qE '^[[:space:]]+(cache: (npm|pnpm|yarn|true)|enable-cache: true|no-cache: false)' '$AF/.github/workflows/maruda-auto.yml'"
+mkdir -p "$WORK/af-bun"; bash "$SETUP" --target "$WORK/af-bun" --langs typescript --pm bun --no-ci --auto-factory >/dev/null 2>&1
+check "auto-factory: setup-bun caching is off"         "grep -A2 'oven-sh/setup-bun@' '$WORK/af-bun/.github/workflows/maruda-auto.yml' | grep -qx '          no-cache: true'"
 mkdir -p "$WORK/af-gopy"; bash "$SETUP" --target "$WORK/af-gopy" --langs go,python --python-pm uv --no-ci --auto-factory >/dev/null 2>&1
 check "auto-factory: setup-go caching is off"          "grep -A3 'actions/setup-go@' '$WORK/af-gopy/.github/workflows/maruda-auto.yml' | grep -qx '          cache: false'"
 check "auto-factory: setup-uv caching is off"          "grep -A2 'astral-sh/setup-uv@' '$WORK/af-gopy/.github/workflows/maruda-auto.yml' | grep -qx '          enable-cache: false'"

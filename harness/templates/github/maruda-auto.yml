@@ -124,7 +124,7 @@ jobs:
           [[ "$open_prs" == "0" ]] || stop "ブランチ $branch の PR が既に開いています (an auto PR for this Issue is already open: $open_prs)"
 
           # 6. Freeze the base commit.
-          base_sha="$(gh api "repos/$REPO/git/ref/heads/$MARUDA_AUTO_BASE_BRANCH" --jq .object.sha)"
+          base_sha="$(gh api "repos/$REPO/git/ref/heads/$MARUDA_AUTO_BASE_BRANCH" --jq .object.sha 2>/dev/null || true)"
           [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]] || stop "統合ブランチ $MARUDA_AUTO_BASE_BRANCH を解決できません (cannot resolve the base branch)"
 
           {
@@ -418,7 +418,14 @@ jobs:
           [[ "$open_blockers" == "0" ]] || { echo "publish: an open blocked_by appeared during the run"; exit 1; }
           # Cut by characters, not bytes (GNU cut -c counts bytes): jq slices by code point,
           # so a title in Japanese never ends in half a character.
-          jq -r '.title | gsub("[\\r\\n]"; " ") | .[:100]' <<<"$issue" >"$RUNNER_TEMP/title.txt"
+          jq -r '.title | gsub("[\\r\\n]"; " ") | .[:100]' <<<"$issue" \
+            | sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' >"$RUNNER_TEMP/title.txt"
+          # The labels gate judged must still hold: a type change or a feature/epic label added
+          # during the run withdraws the approval.
+          jq -e --arg t "$ISSUE_TYPE" '
+            ([.labels[].name] | map(select(. == "bug" or . == "chore" or . == "docs" or . == "test"))) == [$t]
+            and (any(.labels[]; .name == "feature" or .name == "enhancement" or .name == "epic") | not)
+          ' <<<"$issue" >/dev/null || { echo "publish: the Issue's type labels changed during the run"; exit 1; }
 
       - name: Check out the frozen base, clean
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -474,8 +481,12 @@ jobs:
           # Agent-written text is published with a token that can write. Break every
           # "#123" and "@name" with a zero-width space so it cannot close another
           # Issue or notify anyone: the only closing reference is the one written here.
+          # "<!--" is escaped too: agent text must never carry a handoff marker such as
+          # <!-- gh-issue-planner:agreed-plan -->, which a later run would read as a
+          # person's approval. Markers in a posted comment come only from this script.
           neutralise() {
-            sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' \
+            sed -E -e 's/<!--/\&lt;!--/g' \
+                   -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' \
                    -e 's#/(issues|pull)/([0-9])#/\1/\xE2\x80\x8B\2#g' -e 's/\b(GH)-([0-9])/\1-\xE2\x80\x8B\2/g' "$1"
           }
           echo "stage=push" >>"$GITHUB_OUTPUT"
@@ -555,7 +566,8 @@ jobs:
           attach() { # $1 heading, $2 file — quoted as data, size-capped, references and mentions broken
             if [[ -s "$2" && ! -L "$2" ]]; then
               printf '\n<details><summary>%s</summary>\n\n' "$1"
-              head -c 12000 "$2" | sed -E -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g'
+              head -c 12000 "$2" | sed -E -e 's/<!--/\&lt;!--/g' -e 's/#([0-9])/#\xE2\x80\x8B\1/g' -e 's/@([A-Za-z0-9_-])/@\xE2\x80\x8B\1/g' \
+                -e 's#/(issues|pull)/([0-9])#/\1/\xE2\x80\x8B\2#g'
               printf '\n\n</details>\n'
             fi
           }
