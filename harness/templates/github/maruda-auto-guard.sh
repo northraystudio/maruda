@@ -60,6 +60,8 @@ protected_reason() {
   case "$lower" in
     .github/* | */.github/*) echo "CI and repository automation (.github/)"; return ;;
     .claude/* | */.claude/*) echo "agent harness (.claude/)"; return ;;
+    .claude-plugin/* | */.claude-plugin/*) echo "agent plugin manifest (.claude-plugin/)"; return ;;
+    .vscode/* | */.vscode/* | .idea/* | */.idea/*) echo "editor tasks and settings that run commands"; return ;;
     .semgrep/* | */.semgrep/*) echo "scanner rules (.semgrep/)"; return ;;
     .husky/* | */.husky/* | .githooks/* | */.githooks/*) echo "git hooks"; return ;;
     migrations/* | */migrations/*) echo "data migration (migrations/)"; return ;;
@@ -69,7 +71,9 @@ protected_reason() {
       echo "package manager configuration directory"; return ;;
   esac
   case "$base" in
-    claude.md | agents.md) echo "agent instructions ($base)"; return ;;
+    claude.md | agents.md | gemini.md | .mcp.json) echo "agent instructions or tools ($base)"; return ;;
+    .envrc | lefthook.yml | lefthook.yaml | .lefthook.yml | lefthook-local.yml | .lintstagedrc | .lintstagedrc.* | lint-staged.config.*)
+      echo "runs commands on checkout or commit ($base)"; return ;;
     .semgrepignore | .gitleaks.toml | .gitleaksignore | .pr_agent.toml | .pre-commit-config.yaml | .trivyignore)
       echo "scanner or hook configuration ($base)"; return ;;
     .gitmodules | .gitattributes) echo "changes how git itself treats the tree ($base)"; return ;;
