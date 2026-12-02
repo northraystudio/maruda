@@ -45,6 +45,11 @@ check "full: harness-checklist.md written"       "[[ -f '$WORK/full/docs/harness
 check "full: coding principles installed"        "[[ -f '$WORK/full/.claude/rules/coding-principles.md' ]]"
 check "full: cycle rules carry build check"      "grep -q 'Check before building' '$WORK/full/.claude/rules/maruda-cycle.md'"
 check "full: go + ts rules installed"           "[[ -f '$WORK/full/.claude/rules/go.md' && -f '$WORK/full/.claude/rules/typescript.md' ]]"
+# Required status checks must be reported on every PR: a path-filtered workflow
+# never reports, and `--protect` would then block docs-only PRs forever (#80).
+check "full: ci.yml has no paths filter"            "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/ci.yml'"
+check "full: security-scan.yml has no paths filter" "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/security-scan.yml'"
+check "full: ci.yml has no unrendered placeholder"  "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$WORK/full/.github/workflows/ci.yml'"
 
 # ── Language-variant CI jobs ─────────────────
 mkdir -p "$WORK/jsonly" "$WORK/pyonly"
@@ -182,6 +187,26 @@ if command -v jq >/dev/null 2>&1; then
   check "merge: permissions preserved" "jq -e '.permissions.allow[0] == \"Bash(ls:*)\"' '$WORK/merge/.claude/settings.json'"
 fi
 
+# A re-run with the same arguments must leave settings.json byte-identical (#82)
+if command -v jq >/dev/null 2>&1; then
+  mkdir -p "$WORK/rerun"
+  bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci >/dev/null 2>&1
+  cp "$WORK/rerun/.claude/settings.json" "$WORK/rerun-settings.before"
+  rerun_out="$(bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci 2>&1)"
+  check "rerun: settings.json byte-identical"  "cmp -s '$WORK/rerun-settings.before' '$WORK/rerun/.claude/settings.json'"
+  check "rerun: settings reported unchanged"   "grep -q 'settings:.*unchanged' <<<\"\$rerun_out\""
+  check "rerun: no settings.json.new proposed" "[[ ! -f '$WORK/rerun/.claude/settings.json.new' ]]"
+  # ...and a real change (a hook the user removed) is still merged back in
+  jq 'del(.hooks.SessionStart)' "$WORK/rerun/.claude/settings.json" >"$WORK/rerun-settings.cut" && cp "$WORK/rerun-settings.cut" "$WORK/rerun/.claude/settings.json"
+  bash "$SETUP" --target "$WORK/rerun" --langs typescript --pm npm --no-ci >/dev/null 2>&1
+  check "rerun: a missing hook is merged back"  "jq -e '.hooks.SessionStart | length > 0' '$WORK/rerun/.claude/settings.json'"
+  # ...and a user's own hook survives a second run without the file changing again
+  cp "$WORK/merge/.claude/settings.json" "$WORK/merge-settings.before"
+  bash "$SETUP" --target "$WORK/merge" --minimal >/dev/null 2>&1
+  check "rerun: user hook kept on a second run" "jq -e '.hooks.PreToolUse[].hooks[].command | select(. == \"echo user-hook\")' '$WORK/merge/.claude/settings.json'"
+  check "rerun: merged settings stay identical" "cmp -s '$WORK/merge-settings.before' '$WORK/merge/.claude/settings.json'"
+fi
+
 # ── 7. .env guard appends without clobbering ─
 mkdir -p "$WORK/env"
 printf 'node_modules/\n.env\n' >"$WORK/env/.gitignore"
@@ -189,6 +214,31 @@ bash "$SETUP" --target "$WORK/env" --minimal >/dev/null 2>&1
 check "env: original line kept"   "grep -qxF 'node_modules/' '$WORK/env/.gitignore'"
 check "env: .env not duplicated"  "[[ \$(grep -cxF '.env' '$WORK/env/.gitignore') -eq 1 ]]"
 check "env: negation appended"    "grep -qxF '!.env.example' '$WORK/env/.gitignore'"
+mkdir -p "$WORK/envdup"; printf 'node_modules/\n.env\n' >"$WORK/envdup/.gitignore"
+bash "$SETUP" --target "$WORK/envdup" --langs typescript --no-ci >/dev/null 2>&1
+check "env: node_modules not duplicated"       "[[ \$(grep -cxF 'node_modules/' '$WORK/envdup/.gitignore') -eq 1 ]]"
+mkdir -p "$WORK/envgo"; bash "$SETUP" --target "$WORK/envgo" --langs go --no-ci >/dev/null 2>&1
+check "env: go-only adds no dependency dirs"   "[[ -f '$WORK/envgo/.gitignore' ]] && ! grep -qE '^(node_modules/|\\.venv/|__pycache__/)\$' '$WORK/envgo/.gitignore'"
+check "env: go-only still guards .env"         "grep -qxF '.env' '$WORK/envgo/.gitignore'"
+mkdir -p "$WORK/envcrlf"; printf '.env\r\nnode_modules/\r\n' >"$WORK/envcrlf/.gitignore"
+bash "$SETUP" --target "$WORK/envcrlf" --langs typescript --no-ci >/dev/null 2>&1
+# A large existing file must not get the patterns again on every run (pipefail + SIGPIPE)
+mkdir -p "$WORK/envbig"
+{ printf '.env\n.env.*\n!.env.example\nnode_modules/\n'; for i in $(seq 1 6000); do printf 'generated/file-%05d.txt\n' "$i"; done; } >"$WORK/envbig/.gitignore"
+bash "$SETUP" --target "$WORK/envbig" --langs typescript --no-ci >/dev/null 2>&1
+envbig_out="$(bash "$SETUP" --target "$WORK/envbig" --langs typescript --no-ci 2>&1)"
+check "env: large file is over a pipe buffer"   "[[ \$(wc -c <'$WORK/envbig/.gitignore') -gt 100000 ]]"
+check "env: large file gets no duplicate lines" "[[ \$(grep -cxF '.env' '$WORK/envbig/.gitignore') -eq 1 && \$(grep -cxF 'node_modules/' '$WORK/envbig/.gitignore') -eq 1 ]]"
+check "env: large file reports +0 lines"        "grep -q 'gitignore +0 lines' <<<\"\$envbig_out\""
+check "env: CRLF lines are recognised"         "[[ \$(grep -c 'node_modules/' '$WORK/envcrlf/.gitignore') -eq 1 && \$(grep -cE '^\\.env.?\$' '$WORK/envcrlf/.gitignore') -eq 1 ]]"
+# Dependency directories of the chosen languages are ignored too (#81)
+check "env: ts install ignores node_modules"   "grep -qxF 'node_modules/' '$WORK/full/.gitignore'"
+check "env: python install ignores .venv"      "grep -qxF '.venv/' '$WORK/pyonly/.gitignore' && grep -qxF '__pycache__/' '$WORK/pyonly/.gitignore'"
+check "env: python-only has no node_modules"   "! grep -qxF 'node_modules/' '$WORK/pyonly/.gitignore'"
+check "env: --no-env-guard writes no .gitignore" "[[ ! -f '$WORK/optout/.gitignore' ]]"
+printf '.env' >"$WORK/env-nonl-seed"; mkdir -p "$WORK/envnl"; cp "$WORK/env-nonl-seed" "$WORK/envnl/.gitignore"
+bash "$SETUP" --target "$WORK/envnl" --langs typescript --no-ci >/dev/null 2>&1
+check "env: no trailing newline is not glued"  "grep -qxF '.env' '$WORK/envnl/.gitignore' && grep -qxF '.env.*' '$WORK/envnl/.gitignore' && grep -qxF 'node_modules/' '$WORK/envnl/.gitignore'"
 
 # ── 8. Bash guard deny/allow matrix ──────────
 guard() { # $1 command string → prints decision or "allowed"

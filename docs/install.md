@@ -59,7 +59,7 @@ Always (`--minimal` installs only these, minus `CLAUDE.md`):
   context, Stop nudge
 - `.claude/settings.json` — hooks merged into whatever is already there
 - `.claude/rules/maruda-cycle.md` — the cycle contract
-- `.env.example` and `.gitignore` entries for `.env`
+- `.env.example`, and `.gitignore` entries for `.env` and for the chosen languages' dependency directories (`node_modules/`, `.venv/`, `__pycache__/`)
 
 With `--langs` (skipped by `--minimal` and `--no-ci`):
 

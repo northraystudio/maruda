@@ -6,17 +6,15 @@ on:
     types: [opened, synchronize, reopened]
     branches:
 {{PR_BASE_BRANCHES}}
-    paths:
-{{CI_PATHS}}
-      - '.github/workflows/ci.yml'
+    # No `paths:` filter, on purpose. These jobs are required status checks
+    # (`setup.sh --protect`), and GitHub never reports a check for a workflow a
+    # path filter skipped — a PR that touches only docs or workflows would wait
+    # for it forever. Do not add one back without making the check optional.
   # Direct pushes to the default / integration branch are scanned too
   # (bypass coverage). Feature and epic branches are covered via pull_request.
   push:
     branches:
 {{PUSH_BRANCHES}}
-    paths:
-{{CI_PATHS}}
-      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 jobs:

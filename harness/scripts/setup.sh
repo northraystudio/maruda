@@ -37,7 +37,7 @@ Options:
   --no-bash-guard   Skip the dangerous-bash guard hook
   --no-guidance-hooks  Skip the SessionStart / Stop guidance hooks
   --no-rules        Skip .claude/rules/maruda-cycle.md
-  --no-env-guard    Skip .gitignore/.env.example handling
+  --no-env-guard    Skip .gitignore/.env.example handling (.env entries and the chosen languages' dependency dirs)
   --pr-agent        Add the advisory PR Agent workflow (qodo-ai/pr-agent; needs the OPENAI_KEY secret; never a required check)
   --protect         Apply branch protection (required status checks) via gh CLI
   --plugin          Register the maruda Claude Code plugin in .claude/settings.json
@@ -255,8 +255,15 @@ elif command -v jq >/dev/null 2>&1; then
       | from_entries
     )}
   ' "$SETTINGS" "$SETTINGS_SRC" >"$tmp"
-  mv "$tmp" "$SETTINGS"
-  ST_SETTINGS="merged (existing hooks preserved)"
+  # The merge rebuilds .hooks with sorted keys. When nothing actually changed,
+  # keep the file byte-for-byte so a re-run leaves no diff to commit.
+  if [[ "$(jq -S . "$tmp")" == "$(jq -S . "$SETTINGS")" ]]; then
+    rm -f "$tmp"
+    ST_SETTINGS="unchanged (hooks already registered)"
+  else
+    mv "$tmp" "$SETTINGS"
+    ST_SETTINGS="merged (existing hooks preserved)"
+  fi
 else
   cp "$SETTINGS_SRC" "$SETTINGS.new"
   NEW_FILES+=("$SETTINGS.new")
@@ -641,7 +648,7 @@ EOF
 }
 
 # Shared by the CI and PR Agent workflow templates.
-CI_PATHS="" CI_JOBS="" SEMGREP_CONFIGS=""
+CI_JOBS="" SEMGREP_CONFIGS=""
 
 # Branch filters. PRs are verified for the integration target *and* for the bases
 # the batch / stacked flows use (epic/** and Issue branches) — otherwise batched
@@ -659,7 +666,6 @@ render_workflow() { # $1: template, $2: destination
   local line
   while IFS= read -r line; do
     case "$line" in
-      "{{CI_PATHS}}")             printf '%s' "$CI_PATHS" ;;
       "{{PR_BASE_BRANCHES}}")     printf '%s' "$PR_BASE_BRANCHES" ;;
       "{{PUSH_BRANCHES}}")        printf '%s' "$PUSH_BRANCHES" ;;
       "{{CI_JOBS}}")              printf '%s' "$CI_JOBS" ;;
@@ -686,23 +692,19 @@ else
   mkdir -p "$TARGET/.github/workflows"
 
   # Assemble language-dependent fragments
-  CI_PATHS=""
   CI_JOBS=""
   SEMGREP_CONFIGS=""
   HAS_NODE=0
   if has_lang go; then
-    CI_PATHS+="      - '**/*.go'"$'\n'"      - 'go.mod'"$'\n'"      - 'go.sum'"$'\n'
     CI_JOBS+="$(go_ci_job)"$'\n\n'
     SEMGREP_CONFIGS+="            --config p/golang \\"$'\n'
   fi
   if has_lang python; then
-    CI_PATHS+="      - '**/*.py'"$'\n'"      - 'pyproject.toml'"$'\n'
     CI_JOBS+="$(python_ci_job)"$'\n\n'
     SEMGREP_CONFIGS+="            --config p/python \\"$'\n'
   fi
   if has_lang typescript || has_lang javascript; then
     HAS_NODE=1
-    CI_PATHS+="      - '**/*.ts'"$'\n'"      - '**/*.tsx'"$'\n'"      - '**/*.js'"$'\n'"      - '**/*.vue'"$'\n'"      - 'package.json'"$'\n'
     CI_JOBS+="$(node_ci_job)"$'\n\n'
     has_lang typescript && SEMGREP_CONFIGS+="            --config p/typescript \\"$'\n'
     has_lang javascript && SEMGREP_CONFIGS+="            --config p/javascript \\"$'\n'
@@ -797,16 +799,28 @@ if [[ "$NO_ENV_GUARD" == "1" ]]; then
   ST_ENV="skipped (--no-env-guard)"
 else
 env_notes=""
-if [[ ! -f "$TARGET/.gitignore" ]]; then
-  printf '.env\n.env.*\n!.env.example\n' >"$TARGET/.gitignore"
-  env_notes=".gitignore created"
-else
-  added=0
-  for pat in '.env' '.env.*' '!.env.example'; do
-    grep -qxF "$pat" "$TARGET/.gitignore" || { printf '%s\n' "$pat" >>"$TARGET/.gitignore"; added=$((added + 1)); }
-  done
-  env_notes=".gitignore +$added lines"
-fi
+# Secrets first, then the dependency directories of the chosen languages —
+# things no project commits. Build output and editor files are the project's call.
+GITIGNORE_PATTERNS=('.env' '.env.*' '!.env.example')
+if has_lang typescript || has_lang javascript; then GITIGNORE_PATTERNS+=('node_modules/'); fi
+if has_lang python; then GITIGNORE_PATTERNS+=('.venv/' '__pycache__/'); fi
+gitignore_existed=1
+[[ -f "$TARGET/.gitignore" ]] || { gitignore_existed=0; : >"$TARGET/.gitignore"; }
+added=0
+# Compare without carriage returns so a CRLF file is not given every line again.
+# The file is read once, into a variable: `tr | grep -q` under `pipefail` reports
+# "missing" when grep exits on an early match and tr dies of SIGPIPE, which
+# re-appended every pattern on each run for files larger than a pipe buffer.
+gitignore_lines="$(tr -d '\r' <"$TARGET/.gitignore")"
+for pat in "${GITIGNORE_PATTERNS[@]}"; do
+  if ! grep -qxF -- "$pat" <<<"$gitignore_lines"; then
+    # An existing file may not end with a newline; never glue onto its last line.
+    if [[ -s "$TARGET/.gitignore" && -n "$(tail -c1 "$TARGET/.gitignore")" ]]; then printf '\n' >>"$TARGET/.gitignore"; fi
+    printf '%s\n' "$pat" >>"$TARGET/.gitignore"
+    added=$((added + 1))
+  fi
+done
+if [[ "$gitignore_existed" == "0" ]]; then env_notes=".gitignore created"; else env_notes=".gitignore +$added lines"; fi
 if [[ ! -f "$TARGET/.env.example" ]]; then
   printf '# Mirror every key used in .env here with a safe placeholder value.\n# Real credentials live only in .env (gitignored).\n' >"$TARGET/.env.example"
   env_notes="$env_notes, .env.example created"
