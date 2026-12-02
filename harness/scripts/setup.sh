@@ -834,7 +834,7 @@ auto_test_commands() { # the commands verify runs, and the agent may run — one
 # No dependency cache in these steps, ever: implement and verify run code the agent
 # wrote, and an issues-event run saves into the default branch's cache scope — which
 # ci.yml on main and on every PR would then restore. (setup-python and setup-node
-# without `cache:` do not cache; setup-go and setup-uv do unless told not to.)
+# without `cache:` do not cache; setup-go, setup-uv and setup-bun do unless told not to.)
 auto_toolchain_steps() { # setup + dependency install, as in ci.yml; same pinned actions
   if has_lang go; then
     cat <<'EOF'
@@ -907,6 +907,8 @@ EOF
       ;;
       bun) cat <<'EOF'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
       - name: Install Node dependencies
         run: bun install --frozen-lockfile
 EOF
@@ -921,6 +923,14 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
   if [[ "$AUTO_PLUGIN_REF" == "main" ]]; then
     plugin_version="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$HARNESS_ROOT/../.claude-plugin/plugin.json" 2>/dev/null | head -1)"
     if [[ -n "$plugin_version" ]]; then AUTO_PLUGIN_REF="maruda--v$plugin_version"; fi
+  fi
+  auto_ref_note=""
+  if command -v git >/dev/null 2>&1; then
+    if ! ref_found="$(git ls-remote --tags --heads https://github.com/northraystudio/maruda.git "$AUTO_PLUGIN_REF" 2>/dev/null)"; then
+      auto_ref_note=" — WARNING: could not check that ref $AUTO_PLUGIN_REF exists"
+    elif [[ -z "$ref_found" ]]; then
+      auto_ref_note=" — WARNING: ref $AUTO_PLUGIN_REF does not exist yet; every run fails at the plugin checkout until it does (set MARUDA_AUTO_PLUGIN_REF)"
+    fi
   fi
   AUTO_PROJECT_TOOLS="$(auto_test_commands | awk '{ printf "%sBash(%s),Bash(%s *)", (NR > 1 ? "," : ""), $0, $0 }')"
   mkdir -p "$TARGET/.github/workflows" "$TARGET/.github/scripts"
@@ -938,7 +948,7 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
   rm -f "$tmp_af"
   install_file "$TEMPLATES/github/maruda-auto-guard.sh" "$TARGET/.github/scripts/maruda-auto-guard.sh"; af_count
   chmod +x "$TARGET/.github/scripts/maruda-auto-guard.sh" 2>/dev/null || true
-  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection"
+  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection"
 fi
 
 # ── .env guard ───────────────────────────────
