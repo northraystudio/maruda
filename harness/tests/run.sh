@@ -623,6 +623,7 @@ check "auto: issue text reaches scripts only through env" "! grep -E '^[[:space:
 check "auto: the guard runs from the base, before tests"  "[[ \$(auto_job verify publish | grep -n 'maruda-auto-guard.sh\" \"\$BASE_SHA\"' | cut -d: -f1) -lt \$(auto_job verify publish | grep -n '{{AUTO_TEST_COMMANDS}}' | cut -d: -f1) ]]"
 check "auto: publish pushes without force"                "! auto_job publish report | grep -qE 'push .*(--force|-f |\\+HEAD)'"
 check "auto: agent-controlled names are never echoed raw" "! grep -qF 'cat \"\$out/dropped-empty-files.txt\"' '$AUTO_TPL'"
+check "auto: the plugin is loaded from outside the workspace" "auto_job implement verify | grep -qF 'mv .maruda-plugin \"\$RUNNER_TEMP/maruda-plugin\"' && auto_job implement verify | grep -qF -- '--plugin-dir \${{ runner.temp }}/maruda-plugin'"
 check "auto: new empty files never enter the patch"     "auto_job implement verify | grep -q 'dropped-empty-files.txt' && auto_job implement verify | grep -qF '! -s \"\$pristine/\$f\"'"
 check "auto: the patch is built in a pristine clone"      "auto_job implement verify | grep -q 'clone -q --no-hardlinks --no-checkout' && auto_job implement verify | grep -q 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null'"
 check "auto: no git command reads the agent's checkout"   "! auto_job implement verify | awk '/Collect what the agent left/{f=1} f' | grep -E '^[[:space:]]+(g|git) ' | grep -vqE '(git -c core.hooksPath=/dev/null clone|g\\(\\)|g (checkout|add|diff|ls-files) )'"
