@@ -814,7 +814,9 @@ fi
 # Its own status row: it is neither CI nor advice, and it is never a required check.
 node_run_prefix() { case "$PM" in pnpm) echo "pnpm run" ;; npm) echo "npm run" ;; yarn) echo "yarn" ;; bun) echo "bun run" ;; esac; }
 auto_test_commands() { # the commands verify runs, and the agent may run — one per line
-  if has_lang go; then echo "go build ./..."; echo "go test ./..."; fi
+  # `go vet`, not `go build`: build writes a binary into the tree for a main package,
+  # which would end up in the agent's patch.
+  if has_lang go; then echo "go vet ./..."; echo "go test ./..."; fi
   if has_lang python; then
     case "$PY_PM" in
       uv)     echo "uv run ruff check ."; echo "uv run pytest -q" ;;
@@ -829,18 +831,25 @@ auto_test_commands() { # the commands verify runs, and the agent may run — one
     echo "$r test"
   fi
 }
+# No dependency cache in these steps, ever: implement and verify run code the agent
+# wrote, and an issues-event run saves into the default branch's cache scope — which
+# ci.yml on main and on every PR would then restore. (setup-python and setup-node
+# without `cache:` do not cache; setup-go and setup-uv do unless told not to.)
 auto_toolchain_steps() { # setup + dependency install, as in ci.yml; same pinned actions
   if has_lang go; then
     cat <<'EOF'
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
+          cache: false
 EOF
   fi
   if has_lang python; then
     case "$PY_PM" in
       uv) cat <<'EOF'
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          enable-cache: false
       - name: Install Python dependencies
         run: uv sync
 EOF
