@@ -332,7 +332,9 @@ jobs:
                 rm -f -- "$pristine/$f"; printf '%s\n' "$f" >>"$out/dropped-empty-files.txt"
               fi
             done
-            if [[ -s "$out/dropped-empty-files.txt" ]]; then echo "collect: dropped new empty files:"; cat "$out/dropped-empty-files.txt"; fi
+            # File names are agent-controlled: never print them raw (a line starting with
+            # "::" is a workflow command). Count here; the names stay in the artifact.
+            if [[ -s "$out/dropped-empty-files.txt" ]]; then echo "collect: dropped $(wc -l <"$out/dropped-empty-files.txt" | tr -d ' ') new empty file(s), listed in the artifact"; fi
             g add -A -- .
             g diff --cached --binary --no-renames --no-ext-diff --no-textconv "$BASE_SHA" -- >"$out/change.patch"
             [[ -s "$out/change.patch" ]] && has_patch=true
