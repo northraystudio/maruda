@@ -324,6 +324,15 @@ jobs:
             g() { git -C "$pristine" -c core.hooksPath=/dev/null -c core.fsmonitor= -c core.attributesFile=/dev/null "$@"; }
             g checkout -q --detach "$BASE_SHA"
             rsync -a --delete --exclude='/.git' --exclude='/.maruda-auto' --exclude='/.maruda-plugin' "$GITHUB_WORKSPACE"/ "$pristine"/
+            # The agent's sandbox leaves empty placeholder files where it blocks writes
+            # (.gitmodules, .npmrc, yarn.lock, ... — seen in the first live runs). A new,
+            # empty file is never part of the change: drop it, and say which.
+            g ls-files --others --exclude-standard -z | while IFS= read -r -d '' f; do
+              if [[ -f "$pristine/$f" && ! -L "$pristine/$f" && ! -s "$pristine/$f" ]]; then
+                rm -f -- "$pristine/$f"; printf '%s\n' "$f" >>"$out/dropped-empty-files.txt"
+              fi
+            done
+            if [[ -s "$out/dropped-empty-files.txt" ]]; then echo "collect: dropped new empty files:"; cat "$out/dropped-empty-files.txt"; fi
             g add -A -- .
             g diff --cached --binary --no-renames --no-ext-diff --no-textconv "$BASE_SHA" -- >"$out/change.patch"
             [[ -s "$out/change.patch" ]] && has_patch=true
