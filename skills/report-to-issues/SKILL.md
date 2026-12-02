@@ -128,6 +128,18 @@ gh label create "<label>" --color "<hex>" --description "<desc>"
 
 ---
 
+### Phase 5.5: Offer the `auto` label — only where it is safe to
+
+Only when the repository has Auto-Factory installed (`.github/workflows/maruda-auto.yml`
+exists). Otherwise skip this phase silently.
+
+Follow `gh-issue-drafter` Step 4.5 for each selected task: offer the label only for a
+`bug` / `chore` / `docs` / `test` task, never for one that falls into *Changes a human
+must read* (`.claude/rules/maruda-cycle.md`), and ask when the finding's text does not
+settle it. **Security findings are never offered the label** — a vulnerability fix is,
+by definition, a change a human must read. Ask once for the whole selection, listing
+which tasks would get the label and which would not and why; the default is none.
+
 ### Phase 6: Create Issues
 
 For each selected task (after duplicate filtering), create the issue using the `gh` CLI `--body` flag with the formatted content:
