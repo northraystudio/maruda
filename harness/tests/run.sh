@@ -631,6 +631,34 @@ if command -v ruby >/dev/null 2>&1; then
   check "auto: no placeholder is left after rendering"    "! grep -qE '(^|[^\\$])\\{\\{[A-Z_]+\\}\\}' '$WORK/auto-rendered.yml'"
 fi
 
+# ── 14. --auto-factory (opt-in install) ──────
+AF="$WORK/af"; mkdir -p "$AF"
+bash "$SETUP" --target "$AF" --langs typescript --pm npm --auto-factory >"$WORK/af.out" 2>&1
+PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1)"
+check "auto-factory: workflow written"                 "[[ -f '$AF/.github/workflows/maruda-auto.yml' ]]"
+check "auto-factory: guard written and executable"     "[[ -x '$AF/.github/scripts/maruda-auto-guard.sh' ]]"
+check "auto-factory: guard is the template's"          "cmp -s '$ROOT/harness/templates/github/maruda-auto-guard.sh' '$AF/.github/scripts/maruda-auto-guard.sh'"
+check "auto-factory: no placeholder left"              "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: plugin pinned to this release"    "grep -qF \"MARUDA_AUTO_PLUGIN_REF: \\\"maruda--v$PLUGIN_VERSION\\\"\" '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: verify runs the project's tests"  "grep -qxF '          npm run test' '$AF/.github/workflows/maruda-auto.yml' && grep -qxF '          npm run typecheck' '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: the agent may run those tests"    "grep -qF 'Bash(npm run test),Bash(npm run test *)' '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: own status row"                   "grep -q '^  auto-factory: written=2' '$WORK/af.out'"
+check "auto-factory: checklist names the App and key"  "grep -q 'MARUDA_AUTO_APP_CLIENT_ID' '$AF/docs/harness-checklist.md' && grep -q 'ANTHROPIC_API_KEY' '$AF/docs/harness-checklist.md'"
+check "auto-factory: checklist warns about protection" "grep -q 'do not use it without branch protection' '$AF/docs/harness-checklist.md'"
+if command -v ruby >/dev/null 2>&1; then
+  check "auto-factory: installed workflow is valid YAML" "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$AF/.github/workflows/maruda-auto.yml'"
+fi
+check "auto-factory: off by default"                   "[[ ! -e '$WORK/full/.github/workflows/maruda-auto.yml' && ! -e '$WORK/full/.github/scripts/maruda-auto-guard.sh' ]]"
+check "auto-factory: default status says disabled"     "grep -q '^  auto-factory: disabled' '$WORK/full.out'"
+check "auto-factory: --minimal is refused"             "! bash '$SETUP' --target '$WORK/af-min' --minimal --auto-factory >/dev/null 2>&1"
+mkdir -p "$WORK/af-noci"; bash "$SETUP" --target "$WORK/af-noci" --langs go --no-ci --auto-factory --plugin-ref maruda--v0.0.1 >/dev/null 2>&1
+check "auto-factory: composes with --no-ci"            "[[ -f '$WORK/af-noci/.github/workflows/maruda-auto.yml' && ! -f '$WORK/af-noci/.github/workflows/ci.yml' ]]"
+check "auto-factory: an explicit --plugin-ref wins"    "grep -qF 'MARUDA_AUTO_PLUGIN_REF: \"maruda--v0.0.1\"' '$WORK/af-noci/.github/workflows/maruda-auto.yml'"
+check "auto-factory: go tests for a go project"        "grep -qxF '          go test ./...' '$WORK/af-noci/.github/workflows/maruda-auto.yml'"
+printf 'local edit\n' >>"$AF/.github/workflows/maruda-auto.yml"
+bash "$SETUP" --target "$AF" --langs typescript --pm npm --auto-factory >/dev/null 2>&1
+check "auto-factory: a local edit is kept, not overwritten" "tail -1 '$AF/.github/workflows/maruda-auto.yml' | grep -qx 'local edit' && [[ -f '$AF/.github/workflows/maruda-auto.yml.new' ]]"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"
