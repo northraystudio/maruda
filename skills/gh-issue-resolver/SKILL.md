@@ -457,7 +457,7 @@ only then commits, pushes and opens the Pull Request.
 | 5 Teardown | Remove the worktree | Skip |
 | 6 Visual verification | Run the app and look | Skip, and say so in the PR body — nobody looked |
 | 7 Pull Request | Push and `gh pr create` | **Neither.** Write `<out-dir>/pr-body.md` and stop |
-| 8 Verify | After the PR | **Before** handing over: run the triggered diagnoses of 8.1 now. A diagnosis whose tool is not installed is `environmental`: record it as *not run* and continue — the PR's CI runs the scanners |
+| 8 Verify | After the PR | **Before** handing over, but **without the 8.1 diagnoses**: their scanners are not on the runner's allowed commands, and the PR's CI runs Semgrep, gitleaks and the dependency audit on the change anyway. List each diagnosis 8.1 would have triggered as *not run (CI scans the PR)* in the PR body. The tests and the pre-PR review are not skipped |
 | 8.6 Out-of-scope findings | Offer to file Issues | Never create Issues. List them in the PR body |
 | 8.7 Stop conditions | Return to the planner | Write `<out-dir>/failure.md` and stop |
 
