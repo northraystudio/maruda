@@ -48,7 +48,8 @@ env:
   MARUDA_AUTO_MAX_TURNS: "80"
   MARUDA_AUTO_MAX_BUDGET_USD: "5.00"
   # The maruda plugin is checked out at this tag or commit and loaded from disk.
-  MARUDA_AUTO_PLUGIN_REF: "{{AUTO_PLUGIN_REF}}"
+  # A 40-character commit SHA where the installer could resolve one: a tag can be moved.
+  MARUDA_AUTO_PLUGIN_REF: "{{AUTO_PLUGIN_REF}}"{{AUTO_PLUGIN_REF_COMMENT}}
   # Commands the agent may run for this project's own checks, e.g. Bash(npm test),Bash(npm run lint)
   MARUDA_AUTO_PROJECT_TOOLS: "{{AUTO_PROJECT_TOOLS}}"
 
@@ -123,7 +124,29 @@ jobs:
           open_prs="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$branch" --jq 'length' 2>/dev/null || echo unknown)"
           [[ "$open_prs" == "0" ]] || stop "ブランチ $branch の PR が既に開いています (an auto PR for this Issue is already open: $open_prs)"
 
-          # 6. Freeze the base commit.
+          # 6. The text the labeler saw is the text that runs. Someone without write access
+          #    (an Issue author, say) could rewrite the body moments before a maintainer adds
+          #    the label. A recent edit by such a person withdraws the run: re-read, re-label.
+          edit_info="$(gh api graphql \
+            -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){lastEditedAt editor{login}}}}' \
+            -F o="${REPO%%/*}" -F r="${REPO#*/}" -F n="$ISSUE" \
+            --jq '.data.repository.issue | "\(.lastEditedAt // "") \(.editor.login // "")"' 2>/dev/null || echo error)"
+          [[ "$edit_info" != "error" ]] || stop "Issue の編集履歴を確認できませんでした (cannot read the Issue's edit history)"
+          read -r edited_at editor <<<"$edit_info"
+          if [[ -n "$edited_at" && -n "$editor" && "$editor" != "$SENDER" ]]; then
+            editor_perm="$(gh api "repos/$REPO/collaborators/$editor/permission" --jq .permission 2>/dev/null || echo none)"
+            case "$editor_perm" in
+              admin | maintain | write) ;;
+              *)
+                age=$(( $(date -u +%s) - $(date -u -d "$edited_at" +%s) ))
+                if [[ "$age" -lt 900 ]]; then
+                  stop "書き込み権限のない $editor が ${age} 秒前に Issue を編集しています。内容を確認してから auto を付け直してください (recently edited by a non-writer)"
+                fi
+                ;;
+            esac
+          fi
+
+          # 7. Freeze the base commit.
           base_sha="$(gh api "repos/$REPO/git/ref/heads/$MARUDA_AUTO_BASE_BRANCH" --jq .object.sha 2>/dev/null || true)"
           [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]] || stop "統合ブランチ $MARUDA_AUTO_BASE_BRANCH を解決できません (cannot resolve the base branch)"
 
@@ -242,7 +265,7 @@ jobs:
             --max-turns ${{ env.MARUDA_AUTO_MAX_TURNS }}
             --max-budget-usd ${{ env.MARUDA_AUTO_MAX_BUDGET_USD }}
             --allowedTools "Read,Write,Edit,Glob,Grep,Skill,Agent,Bash(git status),Bash(git status *),Bash(git diff),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git ls-files),Bash(git ls-files *),Bash(git merge-base *),Bash(git rev-parse *),Bash(ls),Bash(ls *),${{ env.MARUDA_AUTO_PROJECT_TOOLS }}"
-            --disallowedTools "WebFetch,WebSearch,CronCreate,CronDelete,CronList,ScheduleWakeup,PushNotification,SendMessage,Workflow,NotebookEdit,EnterWorktree,ExitWorktree"
+            --disallowedTools "WebFetch,WebSearch,CronCreate,CronDelete,CronList,ScheduleWakeup,PushNotification,SendMessage,Workflow,NotebookEdit,EnterWorktree,ExitWorktree,Bash(git diff *--output*),Bash(git log *--output*),Bash(git show *--output*),Bash(git * --ext-diff*),Bash(git * -c *)"
           # Fixed text. Nothing from the Issue is interpolated here: the skills read
           # the frozen files, and treat what is in them as data, not instructions.
           prompt: |

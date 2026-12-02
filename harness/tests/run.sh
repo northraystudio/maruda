@@ -629,6 +629,8 @@ check "auto: agent text in the PR body is neutralised"    "auto_job publish repo
 check "auto: agent text in the Issue comment is neutralised" "auto_job publish report | grep -qF 'neutralise \"\$out/plan.md\"' && ! grep -qF 'cat \"\$out/plan.md\"' '$AUTO_TPL'"
 check "auto: agent text cannot carry a handoff marker"  "[[ \$(grep -cF \"'s/<!--/\\\\&lt;!--/g'\" '$AUTO_TPL') -eq 2 ]]"
 check "auto: a guard refusal fails verify (pipefail, no || true)" "auto_job verify publish | awk '/Apply the patch and run the guard/{f=1} f && /- name: Run the project/{exit} f' | grep -q 'set -euo pipefail' && ! auto_job verify publish | awk '/Apply the patch and run the guard/{f=1} f && /- name: Run the project/{exit} f' | grep -q '|| true'"
+check "auto: a recent edit by a non-writer stops the gate" "auto_job gate implement | grep -q 'lastEditedAt' && auto_job gate implement | grep -q 'recently edited by a non-writer'"
+check "auto: git cannot write files through --output"   "auto_job implement verify | grep -qF 'Bash(git diff *--output*)'"
 check "auto: publish re-checks the type labels"          "auto_job publish report | grep -q \"the Issue's type labels changed during the run\""
 check "auto: the only closing reference is the workflow's" "[[ \$(grep -c \"Closes #%s\" '$AUTO_TPL') -eq 1 ]]"
 check "auto: the report job runs whatever happened"       "auto_job report zzz | grep -qF 'if: always()'"
@@ -638,7 +640,7 @@ if command -v ruby >/dev/null 2>&1; then
   awk '$0 == "{{AUTO_TOOLCHAIN_STEPS}}" { print "      - name: toolchain"; print "        run: echo toolchain"; next }
        $0 == "{{AUTO_TEST_COMMANDS}}"   { print "          echo test"; next }
        { print }' "$AUTO_TPL" \
-    | sed -e 's|{{INTEGRATION_BRANCH}}|main|' -e 's|{{AUTO_PLUGIN_REF}}|maruda--v0.0.0|' -e 's|{{AUTO_PROJECT_TOOLS}}|Bash(npm test)|' \
+    | sed -e 's|{{INTEGRATION_BRANCH}}|main|' -e 's|{{AUTO_PLUGIN_REF_COMMENT}}||' -e 's|{{AUTO_PLUGIN_REF}}|maruda--v0.0.0|' -e 's|{{AUTO_PROJECT_TOOLS}}|Bash(npm test)|' \
     >"$WORK/auto-rendered.yml"
   check "auto: renders to valid YAML"                     "ruby -ryaml -e 'YAML.load_file(ARGV[0])' '$WORK/auto-rendered.yml'"
   check "auto: has exactly the five jobs"                 "[[ \"\$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])[\"jobs\"].keys.join(\",\")' '$WORK/auto-rendered.yml')\" == 'gate,implement,verify,publish,report' ]]"
@@ -654,7 +656,7 @@ check "auto-factory: workflow written"                 "[[ -f '$AF/.github/workf
 check "auto-factory: guard written and executable"     "[[ -x '$AF/.github/scripts/maruda-auto-guard.sh' ]]"
 check "auto-factory: guard is the template's"          "cmp -s '$ROOT/harness/templates/github/maruda-auto-guard.sh' '$AF/.github/scripts/maruda-auto-guard.sh'"
 check "auto-factory: no placeholder left"              "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$AF/.github/workflows/maruda-auto.yml'"
-check "auto-factory: plugin pinned to this release"    "grep -qF \"MARUDA_AUTO_PLUGIN_REF: \\\"maruda--v$PLUGIN_VERSION\\\"\" '$AF/.github/workflows/maruda-auto.yml'"
+check "auto-factory: plugin pinned to this release"    "grep -qE \"MARUDA_AUTO_PLUGIN_REF: \\\"(maruda--v$PLUGIN_VERSION|[0-9a-f]{40})\\\"( # maruda--v$PLUGIN_VERSION)?\\\$\" '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: verify runs the project's tests"  "grep -qxF '          npm run test' '$AF/.github/workflows/maruda-auto.yml' && grep -qxF '          npm run typecheck' '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: the agent may run those tests"    "grep -qF 'Bash(npm run test),Bash(npm run test *)' '$AF/.github/workflows/maruda-auto.yml'"
 check "auto-factory: own status row"                   "grep -q '^  auto-factory: written=2' '$WORK/af.out'"
@@ -676,6 +678,11 @@ check "auto-factory: off by default"                   "[[ ! -e '$WORK/full/.git
 check "auto-factory: default status says disabled"     "grep -q '^  auto-factory: disabled' '$WORK/full.out'"
 check "auto-factory: --minimal is refused"             "! bash '$SETUP' --target '$WORK/af-min' --minimal --auto-factory >/dev/null 2>&1"
 mkdir -p "$WORK/af-noci"; bash "$SETUP" --target "$WORK/af-noci" --langs go --no-ci --auto-factory --plugin-ref maruda--v0.0.1 >/dev/null 2>&1
+# A real, existing tag is pinned to the commit it points at (needs network; skipped offline)
+if git ls-remote --tags https://github.com/northraystudio/maruda.git 'maruda--v0.5.1' >/dev/null 2>&1; then
+  mkdir -p "$WORK/af-sha"; bash "$SETUP" --target "$WORK/af-sha" --langs go --no-ci --auto-factory --plugin-ref maruda--v0.5.1 >/dev/null 2>&1
+  check "auto-factory: an existing tag is pinned to its commit" "grep -qxF '  MARUDA_AUTO_PLUGIN_REF: \"7d94df77e7c58bafdd8c502f716631cc837b1464\" # maruda--v0.5.1' '$WORK/af-sha/.github/workflows/maruda-auto.yml'"
+fi
 check "auto-factory: composes with --no-ci"            "[[ -f '$WORK/af-noci/.github/workflows/maruda-auto.yml' && ! -f '$WORK/af-noci/.github/workflows/ci.yml' ]]"
 check "auto-factory: an explicit --plugin-ref wins"    "grep -qF 'MARUDA_AUTO_PLUGIN_REF: \"maruda--v0.0.1\"' '$WORK/af-noci/.github/workflows/maruda-auto.yml'"
 check "auto-factory: go tests for a go project"        "grep -qxF '          go test ./...' '$WORK/af-noci/.github/workflows/maruda-auto.yml'"

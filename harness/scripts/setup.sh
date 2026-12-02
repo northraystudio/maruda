@@ -686,6 +686,7 @@ render_workflow() { # $1: template, $2: destination
       "{{AUTO_TOOLCHAIN_STEPS}}") auto_toolchain_steps ;;
       "{{AUTO_TEST_COMMANDS}}")   auto_test_commands | sed 's/^/          /' ;;
       *)
+        line=${line//\{\{AUTO_PLUGIN_REF_COMMENT\}\}/${AUTO_PLUGIN_REF_COMMENT:-}}
         line=${line//\{\{AUTO_PLUGIN_REF\}\}/${AUTO_PLUGIN_REF:-}}
         line=${line//\{\{AUTO_PROJECT_TOOLS\}\}/${AUTO_PROJECT_TOOLS:-}}
         line=${line//\{\{DEFAULT_BRANCH\}\}/$BRANCH}
@@ -924,12 +925,23 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
     plugin_version="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$HARNESS_ROOT/../.claude-plugin/plugin.json" 2>/dev/null | head -1)"
     if [[ -n "$plugin_version" ]]; then AUTO_PLUGIN_REF="maruda--v$plugin_version"; fi
   fi
-  auto_ref_note=""
+  auto_ref_note="" AUTO_PLUGIN_REF_COMMENT=""
   if command -v git >/dev/null 2>&1; then
-    if ! ref_found="$(git ls-remote --tags --heads https://github.com/northraystudio/maruda.git "$AUTO_PLUGIN_REF" 2>/dev/null)"; then
+    # Ask for the peeled form too: for an annotated tag only the ^{} line is the commit.
+    if ! ref_found="$(git ls-remote --tags --heads https://github.com/northraystudio/maruda.git "$AUTO_PLUGIN_REF" "$AUTO_PLUGIN_REF^{}" 2>/dev/null)"; then
       auto_ref_note=" — WARNING: could not check that ref $AUTO_PLUGIN_REF exists"
     elif [[ -z "$ref_found" ]]; then
       auto_ref_note=" — WARNING: ref $AUTO_PLUGIN_REF does not exist yet; every run fails at the plugin checkout until it does (set MARUDA_AUTO_PLUGIN_REF)"
+    elif [[ ! "$AUTO_PLUGIN_REF" =~ ^[0-9a-f]{40}$ ]]; then
+      # Pin what the name points to now: a tag or branch can be moved afterwards.
+      # For an annotated tag the peeled (^{}) line is the commit.
+      ref_sha="$(awk '$2 ~ /\^\{\}$/ {print $1; exit}' <<<"$ref_found")"
+      [[ -n "$ref_sha" ]] || ref_sha="$(awk 'NR == 1 {print $1}' <<<"$ref_found")"
+      if [[ "$ref_sha" =~ ^[0-9a-f]{40}$ ]]; then
+        AUTO_PLUGIN_REF_COMMENT=" # $AUTO_PLUGIN_REF"
+        auto_ref_note=" (= $AUTO_PLUGIN_REF)"
+        AUTO_PLUGIN_REF="$ref_sha"
+      fi
     fi
   fi
   AUTO_PROJECT_TOOLS="$(auto_test_commands | awk '{ printf "%sBash(%s),Bash(%s *)", (NR > 1 ? "," : ""), $0, $0 }')"
