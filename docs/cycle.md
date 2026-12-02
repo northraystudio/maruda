@@ -89,6 +89,21 @@ limits, what already failed goes to `report-to-issues` — and opens a single PR
 No child PRs; CI and the human review run once, on the PR into the integration branch.
 Branch protection does not apply to `epic/**` by design: the gate is that PR.
 
+## Unattended: Auto-Factory (opt-in)
+
+Where a project installed it (`setup.sh --auto-factory`), the Plan and Resolve steps
+can run without a person for one Issue at a time: a write-access user labels a small
+`bug` / `chore` / `docs` / `test` Issue `auto`. The workflow freezes the Issue as it was
+when labelled, runs `gh-issue-planner --auto` and — only if it answers `eligible` —
+`gh-issue-resolver --auto` with a read-only token; then jobs with no agent in them check
+the real diff, run the tests, make one commit and open the PR. Anything that stops the
+run is reported on the Issue and the label is removed; re-labelling retries.
+
+The plan approval is the only step skipped. An Issue that falls into *Changes a human
+must read*, leaves a question open or exceeds the limits is not eligible, and goes back
+to the ordinary cycle. `gh-issue-drafter` and `report-to-issues` offer the label at
+filing time, and refuse it for those Issues. See `docs/adr/0008`.
+
 ## What each skill does
 
 ### Diagnose

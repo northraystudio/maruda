@@ -87,6 +87,27 @@ less install.sh && bash install.sh --langs go
   `OPENAI_KEY` シークレットと API 課金が要るためオプトイン。**必須チェックには
   しない**。CI が既にあるプロジェクト向けに `--no-ci` と組み合わせられる
 
+`--auto-factory` を付けると：
+
+- `.github/workflows/maruda-auto.yml` と `.github/scripts/maruda-auto-guard.sh` —
+  書き込み権限のある人が `auto` ラベルを付けると、小さな `bug` / `chore` / `docs` /
+  `test` の Issue を無人で計画・実装し、人がマージする通常の PR で終わります。
+  エージェントのジョブのトークンは読み取りのみ。エージェントを含まないジョブが
+  実際の差分を guard で検査し、テストを実行し、そのあとで初めて GitHub App の
+  トークンで commit を push します。上限はワークフローの `env:` にあります。
+  オプトイン。`--no-ci` と組み合わせられ、`--minimal` とは組み合わせられません。
+  必須チェックにはしません。前提：
+  - 統合ブランチの**ブランチ保護**。無い場合は使わないでください
+  - GitHub App（Contents、Pull requests、Issues の読み書き、webhook なし、この
+    リポジトリにだけ導入）。Client ID をリポジトリの**変数**
+    `MARUDA_AUTO_APP_CLIENT_ID`、秘密鍵を **Secret** `MARUDA_AUTO_APP_PRIVATE_KEY` に
+  - Secret `ANTHROPIC_API_KEY`：Auto-Factory 専用のキーを、提供元で支出上限を
+    付けたワークスペースに
+  - PR の CI がテストのステップに Secrets を渡さないこと
+  - ラベル `auto`、`bug`、`chore`、`docs`、`test`
+
+  設計と、守れないもの：`docs/adr/0008`（英語）。
+
 CI のツールと action の版は固定（`@latest` なし）。ローカルのフォーマットフックは
 プロジェクトに入っているフォーマッタだけを動かし、コードをダウンロードしません。
 
@@ -116,7 +137,9 @@ GitHub の設定で行ってください。未設定は「成功」ではなく�
 | **3 — 引き締め** | チームのリズムが安定し、誤検知が少ない | `--audit-level` を `moderate` に上げる、より厳しい Semgrep ルールセット（例 `p/cwe-top-25`）を足す、`strict: true` のレビューを検討 |
 
 PR Agent（`--pr-agent`）は意図的にラダーの外です。助言であってゲートではなく、
-`--protect` は必須チェックに加えません。
+`--protect` は必須チェックに加えません。Auto-Factory（`--auto-factory`）もラダーの
+外です。PR を作る側であって判定する側ではなく、段階 1 以上が整っていることを前提に
+します。
 
 ## スキルだけ
 

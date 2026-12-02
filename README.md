@@ -141,7 +141,7 @@ be enforced by a machine, and where does a person still have to decide?**
 
 | Step | Who | Bounded by |
 | --- | --- | --- |
-| What to build, and how far | **A person** — approves the Issue and the agreed plan | — |
+| What to build, and how far | **A person** — approves the Issue and the agreed plan. With Auto-Factory, a person's `auto` label stands in for the plan approval on a small, low-risk Issue | Auto-Factory: limits on the real diff and a fixed list of protected paths, enforced by a job with no agent in it |
 | Implementation and tests | The agent | The agreed plan; it never widens the scope |
 | Verification | The agent — re-runs the diagnoses on its own diff | Fixes only what *it* broke, up to 3 iterations; what was already broken becomes an Issue |
 | First review, before the PR | The agent, in a fresh context (`gh-pr-reviewer`) | Reads the diff against the agreed plan; read-only |
@@ -164,6 +164,28 @@ Four rules keep that line where it is:
 
 Issues resolved one at a time are reviewed one at a time. A batch is reviewed
 once as a whole — the epic branch against every member's plan — before its PR.
+
+### Auto-Factory (opt-in)
+
+`setup.sh --auto-factory` adds a workflow for Issues small enough not to need a
+person at the terminal: a write-access user labels a `bug` / `chore` / `docs` /
+`test` Issue `auto`, and GitHub Actions plans it, implements it and opens a Pull
+Request. **The merge stays with a person.**
+
+The agent judges; a job with no agent in it enforces. The agent's job can read
+the repository and nothing else. A separate job applies its one diff to the
+frozen base, checks the real diff (files, lines, bytes, file types, protected
+paths such as CI, dependencies, `auth` or `payment`) and runs the tests itself;
+only then does a third job make one commit, push it with a GitHub App token and
+open the PR. An Issue that touches a change a human must read, or leaves a
+question open, is not auto-approved — the run says why on the Issue and steps
+aside.
+
+It needs branch protection, a GitHub App, an Anthropic API key used only for
+this with a spend limit set at the provider, and CI that passes no secrets to
+tests on PRs. What it does not protect against, and why it is built this way:
+[docs/adr/0008](docs/adr/0008-auto-factory-conditional-auto-approval.md).
+Whether it saves time is still being measured.
 
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).
