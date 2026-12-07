@@ -616,7 +616,10 @@ check "guard: a non-numeric limit is a usage error"    "( cd '$GBASE' && MARUDA_
 # ── 13. Auto-Factory workflow template (static contract) ───
 AUTO_TPL="$ROOT/harness/templates/github/maruda-auto.yml"
 # The job that runs the agent, cut out of the template by its two banner comments.
-auto_job() { awk -v from="── $1 ──" -v to="── $2 ──" 'index($0, from) {on=1} index($0, to) {on=0} on' "$AUTO_TPL"; }
+# A job's text is larger than awk's output buffer, so awk writes it in several parts:
+# when `grep -q` exits on an early match, a later write kills awk with SIGPIPE, and
+# pipefail failed a check that had matched (#92). Only that exit (141) is forgiven.
+auto_job() { awk -v from="── $1 ──" -v to="── $2 ──" 'index($0, from) {on=1} index($0, to) {on=0} on' "$AUTO_TPL" || [[ $? -eq 141 ]]; }
 check "auto: the only trigger is issues.labeled"          "[[ \"\$(awk '/^on:/{f=1;next} /^[a-z#]/{f=0} f' '$AUTO_TPL' | tr -d ' \n')\" == 'issues:types:[labeled]' ]]"
 check "auto: no comment, schedule or dispatch trigger"    "! grep -qE '^[[:space:]]*(issue_comment|schedule|workflow_dispatch|pull_request_target|workflow_run):' '$AUTO_TPL'"
 check "auto: top-level permissions are empty"             "grep -qxF 'permissions: {}' '$AUTO_TPL'"
