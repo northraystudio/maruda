@@ -1,0 +1,33 @@
+# maruda's own copy of harness/templates/github/pr_agent.toml, changed so that
+# PR Agent's findings become inline review threads: branch protection requires
+# conversation resolution, so a PR merges only once each thread is resolved.
+# Every key: https://github.com/qodo-ai/pr-agent/blob/main/pr_agent/settings/configuration.toml
+
+[config]
+# Bare model key (no "openai/" prefix) so pr-agent's built-in token limit for
+# the model applies; a prefixed or unknown name would need custom_model_max_tokens.
+model = "gpt-5.3-codex"
+# A push re-runs /review; do not post the same inline finding again each time.
+persistent_inline_comments = true
+
+[github_action_config]
+# On open / reopen / ready_for_review: describe + review + improve.
+# auto_describe is off: the PR body is written by its author (often an agent
+# following the repository's conventions); call /describe on demand.
+auto_review = true
+auto_describe = false
+auto_improve = true
+pr_actions = ["opened", "reopened", "ready_for_review"]
+# On every push (synchronize): re-run only /review. Bot and merge commits are
+# skipped by pr-agent itself.
+handle_push_trigger = true
+push_commands = ["/review"]
+
+[pr_reviewer]
+# The review's key issues are also posted inline, one thread each.
+inline_key_issues = true
+
+[pr_code_suggestions]
+# Each suggestion is an inline, committable review comment (a thread to
+# resolve) instead of a row in one summary table.
+commitable_code_suggestions = true
