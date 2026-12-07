@@ -991,6 +991,17 @@ for pat in "${GITIGNORE_PATTERNS[@]}"; do
     added=$((added + 1))
   fi
 done
+# git lets the last matching pattern win: if `.env.*` now comes after the last
+# `!.env.example` (an existing negation, then `.env.*` appended above, or an
+# existing file in that order), .env.example is ignored. Repeat the negation
+# at the end rather than reorder or delete the user's lines.
+last_line_of() { tr -d '\r' <"$TARGET/.gitignore" | grep -nxF -- "$1" | tail -n1 | cut -d: -f1 || true; }
+last_glob="$(last_line_of '.env.*')"; last_neg="$(last_line_of '!.env.example')"
+if [[ -n "$last_glob" && "${last_neg:-0}" -lt "$last_glob" ]]; then
+  if [[ -n "$(tail -c1 "$TARGET/.gitignore")" ]]; then printf '\n' >>"$TARGET/.gitignore"; fi
+  printf '%s\n' '!.env.example' >>"$TARGET/.gitignore"
+  added=$((added + 1))
+fi
 if [[ "$gitignore_existed" == "0" ]]; then env_notes=".gitignore created"; else env_notes=".gitignore +$added lines"; fi
 if [[ ! -f "$TARGET/.env.example" ]]; then
   printf '# Mirror every key used in .env here with a safe placeholder value.\n# Real credentials live only in .env (gitignored).\n' >"$TARGET/.env.example"

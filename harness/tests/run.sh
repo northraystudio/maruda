@@ -239,6 +239,24 @@ check "env: --no-env-guard writes no .gitignore" "[[ ! -f '$WORK/optout/.gitigno
 printf '.env' >"$WORK/env-nonl-seed"; mkdir -p "$WORK/envnl"; cp "$WORK/env-nonl-seed" "$WORK/envnl/.gitignore"
 bash "$SETUP" --target "$WORK/envnl" --langs typescript --no-ci >/dev/null 2>&1
 check "env: no trailing newline is not glued"  "grep -qxF '.env' '$WORK/envnl/.gitignore' && grep -qxF '.env.*' '$WORK/envnl/.gitignore' && grep -qxF 'node_modules/' '$WORK/envnl/.gitignore'"
+# Every subset and order of the three env lines ends with .env/.env.local ignored and
+# .env.example not ignored — judged by git itself, not by the order of lines (#85).
+env_lines=('.env' '.env.*' '!.env.example')
+env_orders=('' 0 1 2 01 10 02 20 12 21 012 021 102 120 201 210)
+env_order_fail=""
+for order in "${env_orders[@]}"; do
+  d="$WORK/envorder-${order:-none}"; mkdir -p "$d"
+  : >"$d/.gitignore"
+  for ((i = 0; i < ${#order}; i++)); do printf '%s\n' "${env_lines[${order:i:1}]}" >>"$d/.gitignore"; done
+  bash "$SETUP" --target "$d" --minimal >/dev/null 2>&1
+  rerun_out="$(bash "$SETUP" --target "$d" --minimal 2>&1)"
+  git -C "$d" init -q
+  git -C "$d" check-ignore -q .env       || env_order_fail="$env_order_fail ${order:-none}:.env"
+  git -C "$d" check-ignore -q .env.local || env_order_fail="$env_order_fail ${order:-none}:.env.local"
+  ! git -C "$d" check-ignore -q .env.example || env_order_fail="$env_order_fail ${order:-none}:.env.example"
+  grep -q 'gitignore +0 lines' <<<"$rerun_out" || env_order_fail="$env_order_fail ${order:-none}:rerun"
+done
+check "env: every existing order ignores .env/.env.local, not .env.example (${env_order_fail:-ok})" "[[ -z '$env_order_fail' ]]"
 
 # ── 8. Bash guard deny/allow matrix ──────────
 guard() { # $1 command string → prints decision or "allowed"
