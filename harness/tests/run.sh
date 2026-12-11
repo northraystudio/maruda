@@ -713,6 +713,15 @@ printf 'local edit\n' >>"$AF/.github/workflows/maruda-auto.yml"
 bash "$SETUP" --target "$AF" --langs typescript --pm npm --auto-factory >/dev/null 2>&1
 check "auto-factory: a local edit is kept, not overwritten" "tail -1 '$AF/.github/workflows/maruda-auto.yml' | grep -qx 'local edit' && [[ -f '$AF/.github/workflows/maruda-auto.yml.new' ]]"
 
+# ── 8b. Skills: one masking rule, two copies (#95) ──
+# vulnerability-scan's Evidence hygiene and data-validation's sampling mask personal data the
+# same way; each skill must work on its own, so the rows are kept in both and must not drift.
+pii_rows() { grep -E '^\| (email|phone|name|address|ID number, token, card) \|' "$1"; }
+VS_SKILL="$ROOT/skills/vulnerability-scan/SKILL.md"
+DV_SKILL="$ROOT/skills/data-validation/SKILL.md"
+check "skills: personal-data mask rows present"   "[[ \$(pii_rows '$VS_SKILL' | wc -l) -eq 5 ]]"
+check "skills: personal-data mask rows identical" "diff <(pii_rows '$VS_SKILL') <(pii_rows '$DV_SKILL')"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

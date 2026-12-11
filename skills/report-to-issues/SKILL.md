@@ -140,6 +140,26 @@ settle it. **Security findings are never offered the label** — a vulnerability
 by definition, a change a human must read. Ask once for the whole selection, listing
 which tasks would get the label and which would not and why; the default is none.
 
+### Phase 5.8: Check each body before it leaves the repository
+
+An Issue may be public, and an Issue body is harder to take back than a file. Build each
+body (Phase 6 format) and read it for evidence that was not masked — the diagnosis skills
+mask it (`vulnerability-scan`'s *Evidence hygiene*), but a hand-edited or older report may not:
+
+- **Secret-shaped values** — `AKIA…`, `ghp_…` / `github_pat_…`, `sk-…`, `xox…-`,
+  `-----BEGIN … PRIVATE KEY-----`, a JWT (`eyJ….eyJ….…`), credentials in a URL
+  (`://user:pass@`), or a long literal assigned to a name like `key`, `secret`, `token`,
+  `password`
+- **Header values** — `Cookie:`, `Set-Cookie:`, `Authorization:` or an API-key header whose
+  value is not `[REDACTED]`
+- **Personal data** — an email address, phone number or postal address not in the masked
+  forms (placeholder domains such as `example.com` are fine)
+
+When nothing is found, continue. When something is, **do not create that Issue**. Show
+where each hit is, propose the body with the value masked to the Evidence hygiene forms,
+and tell the user the source report needs the same fix — it is committed, and may already
+be. Create the Issue only after the user accepts the masked body. Other tasks proceed.
+
 ### Phase 6: Create Issues
 
 For each selected task (after duplicate filtering), create the issue using the `gh` CLI `--body` flag with the formatted content:
@@ -216,5 +236,6 @@ Skipped: <any that failed with reason>
 - [ ] Duplicate detection run against existing open issues
 - [ ] Duplicate conflicts resolved by user before creation
 - [ ] Labels verified / created before issue creation
+- [ ] Every body checked for unmasked secrets, header values and personal data (Phase 5.8)
 - [ ] Each `gh issue create` exit code checked
 - [ ] Final summary lists all created issue URLs

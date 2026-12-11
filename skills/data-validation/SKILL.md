@@ -140,7 +140,8 @@ constraint technically holds. Report the form, not just the rate.
 Every **FAIL** and **WARN** carries **up to 5 real rows** as evidence. A finding with no
 sample is not reportable.
 
-**Mask PII in every sample** before it is written anywhere:
+**Mask PII in every sample** before it is written anywhere. These rows are the personal-data
+forms of `vulnerability-scan`'s *Evidence hygiene* — change both together:
 
 | Field | Masked form |
 |-------|-------------|
