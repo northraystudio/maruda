@@ -155,10 +155,16 @@ mask it (`vulnerability-scan`'s *Evidence hygiene*), but a hand-edited or older 
 - **Personal data** — an email address, phone number or postal address not in the masked
   forms (placeholder domains such as `example.com` are fine)
 
+A placeholder is not a leak: `<token>`, `<value>`, `…`, `xxx`, `[REDACTED…]` and the like
+in a fix snippet (`Set-Cookie: session=<id>; HttpOnly`) are masked already. Flag values
+that look real.
+
 When nothing is found, continue. When something is, **do not create that Issue**. Show
 where each hit is, propose the body with the value masked to the Evidence hygiene forms,
 and tell the user the source report needs the same fix — it is committed, and may already
-be. Create the Issue only after the user accepts the masked body. Other tasks proceed.
+be. Create the Issue only after the user accepts the masked body. Other tasks proceed. An
+Issue still held at the end is listed in the Phase 7 summary as `Held: <title> — unmasked
+<kind> in <section>`, so it never reads as filed.
 
 ### Phase 6: Create Issues
 
@@ -224,6 +230,7 @@ Registered N / M issues:
   ...
 
 Skipped: <any that failed with reason>
+Held: <title> — unmasked <kind> in <section>   (Phase 5.8, not created)
 ```
 
 ---
@@ -238,4 +245,4 @@ Skipped: <any that failed with reason>
 - [ ] Labels verified / created before issue creation
 - [ ] Every body checked for unmasked secrets, header values and personal data (Phase 5.8)
 - [ ] Each `gh issue create` exit code checked
-- [ ] Final summary lists all created issue URLs
+- [ ] Final summary lists all created issue URLs, and every Issue still held by Phase 5.8

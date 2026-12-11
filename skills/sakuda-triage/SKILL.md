@@ -32,10 +32,12 @@ reason. Do not pass `reveal: true`: triage never needs the site's secrets.
 
 `evidence` is a captured request or response: it can hold session cookies, tokens and other
 users' personal data. Apply `vulnerability-scan`'s **Evidence hygiene** to everything you
-write from it — the report and the `reason` sent to sakuda alike. Do not copy `evidence`
-verbatim; say what appeared and where (`Set-Cookie: session=[REDACTED]` without `HttpOnly`,
-another user's email in the response body of `GET /api/users/2`). The same applies to source
-excerpts that contain a secret.
+write from it — the report and the `reason` sent to sakuda alike. Quote the parts that show
+the defect (the request line, the attack payload, the header that is missing a flag), but
+never a secret, a cookie or auth-header value, or personal data: say what appeared and
+where instead (`Set-Cookie: session=[REDACTED]` without `HttpOnly`, another user's email in
+the response body of `GET /api/users/2`). The same applies to source excerpts that contain a
+secret.
 
 ## Step 0: Check that sakuda's MCP is available
 
