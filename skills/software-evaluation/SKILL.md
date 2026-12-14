@@ -205,7 +205,7 @@ Before writing the report, verify:
 - [ ] P0 blockers are explicitly called out in the Executive Summary
 - [ ] Roadmap items are concrete (specific files/functions named, not general advice)
 - [ ] Stack context is acknowledged (prototype vs. production, team size)
-- [ ] Coverage lists every top-level directory or layer as `read`, `sampled` (with the files) or `not read` (with the reason), and names a next step where a score rests on thin evidence
+- [ ] Coverage lists every top-level directory or layer as `read`, `sampled` (with the files) or `not read` (with the reason), and adds a `pillar` row marked `thin evidence`, with a next step, for any pillar whose score rests on little evidence
 - [ ] Output file path follows the naming convention: `docs/evaluation/[directory_name].YYYYMMDD.md`
 - [ ] JSON summary file is saved alongside the report: `docs/evaluation/[directory_name].YYYYMMDD.json`
 
@@ -284,13 +284,13 @@ In addition to the Markdown report, produce a machine-readable JSON summary for 
 
 What this evaluation read and what it did not — facts from this run only, no standing disclaimers.
 
-| Target | Result | Reason / note | Next step |
-|--------|--------|---------------|-----------|
-| `src/api/` | read | all 14 files | |
-| `src/services/` | sampled | `user.ts`, `order.ts`, `payment.ts` of 31 files | |
-| `src/generated/` | not read | generated OpenAPI client | |
-| `vendor/` | not read | third-party code | |
-| Observability pillar | — | scored on code only; no dashboards or alert rules in this repository | Human review of the monitoring setup |
+| Target | Kind | Result | Reason / note | Next step |
+|--------|------|--------|---------------|-----------|
+| `src/api/` | directory | read | all 14 files | |
+| `src/services/` | directory | sampled | `user.ts`, `order.ts`, `payment.ts` of 31 files | |
+| `src/generated/` | directory | not read | generated OpenAPI client | |
+| `vendor/` | directory | not read | third-party code | |
+| Observability & Operability | pillar | thin evidence | scored on code only; no dashboards or alert rules in this repository | Human review of the monitoring setup |
 
 ---
 
