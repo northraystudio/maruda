@@ -2,7 +2,8 @@
 # All PR Agent behaviour lives here — never in workflow env: GitHub Actions
 # filters dotted github_action_config.* env vars, and this file is applied on
 # both the auto-review and the slash-command path.
-# Every key: https://github.com/qodo-ai/pr-agent/blob/main/pr_agent/settings/configuration.toml
+# Written for pr-agent 0.51.0 (the image pinned in pr-agent.yml). Every key:
+# https://github.com/qodo-ai/pr-agent/blob/v0.51.0/pr_agent/settings/configuration.toml
 
 [config]
 # Bare model key (no "openai/" prefix) so pr-agent's built-in token limit for
@@ -10,19 +11,33 @@
 model = "gpt-5.3-codex"
 
 [github_action_config]
-# On open / reopen / ready_for_review: describe + review + improve.
+# On open / reopen / ready_for_review: describe + review.
 # auto_describe rewrites the PR body — set it to false to keep human-written
 # descriptions and call /describe on demand instead.
+# No auto_improve: since 0.51 /improve runs /review, so it adds nothing to
+# auto_review and posts no separate "PR Code Suggestions" comment.
 auto_review = true
 auto_describe = true
-auto_improve = true
 pr_actions = ["opened", "reopened", "ready_for_review"]
 # On every push (synchronize): re-run only /review. Bot and merge commits are
 # skipped by pr-agent itself. Listing "synchronize" in pr_actions instead would
-# re-run all three tools on every push.
+# re-run /describe on every push too.
 handle_push_trigger = true
 push_commands = ["/review"]
+# The review as JSON in the step output "review" (pr-agent's default, set
+# here so it stays on): the workflow's ⚡ step counts this run's findings
+# from it, including those posted only as comments on the diff lines.
+enable_output = true
 
-[pr_code_suggestions]
-# Keep one suggestions comment per PR (updated in place) instead of a new one per run.
-persistent_comment = true
+[pr_reviewer]
+# A new "PR Reviewer Guide" comment per run. The default (true) rewrites the
+# first one in place and leaves only a "Persistent review updated" notice,
+# so a run looks as if it left no result.
+persistent_comment = false
+
+# No [pr_code_suggestions] persistent_comment: since 0.51 there is no separate
+# suggestions comment for it to keep. Findings are posted as comments on the
+# diff lines ([pr_reviewer] inline_key_issues, default true). To make those
+# comments committable suggestions, add:
+#   [pr_code_suggestions]
+#   committable_code_suggestions = true

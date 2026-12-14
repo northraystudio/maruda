@@ -82,10 +82,14 @@ less install.sh && bash install.sh --langs go
 
 - `.github/workflows/pr-agent.yml` と `.pr_agent.toml` —
   [qodo-ai/pr-agent](https://github.com/qodo-ai/pr-agent) による助言のみの AI
-  レビュー（PR を開くと describe / review / improve、push ごとに `/review`、
-  リポジトリメンバーはスラッシュコマンド。action はリリースタグの SHA に固定）。
-  `OPENAI_KEY` シークレットと API 課金が要るためオプトイン。**必須チェックには
-  しない**。CI が既にあるプロジェクト向けに `--no-ci` と組み合わせられる
+  レビュー（PR を開くと describe と review、push ごとに `/review`、
+  リポジトリメンバーはスラッシュコマンド。pr-agent のイメージをダイジェストで
+  固定するので、実行のたびに版が変わらない）。`OPENAI_KEY` シークレットと
+  API 課金が要るためオプトイン。**必須チェックにはしない**。CI が既にある
+  プロジェクト向けに `--no-ci` と組み合わせられる。
+  結果の見方：実行のたびに **PR Reviewer Guide** のコメントが新しく投稿され、
+  その ⚡ の欄で指摘のあり・なしがわかる（「No major issues detected」か件数）。
+  指摘の中身は、**Files changed** の差分の行への github-actions[bot] のコメントで読む
 
 `--auto-factory` を付けると：
 

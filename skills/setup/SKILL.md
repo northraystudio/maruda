@@ -125,8 +125,10 @@ confirm of the defaults is enough. Propose these defaults:
 - **Q-H1b. Optional paid add-on** (default OFF; independent of the CI
   answer — it composes with a project's existing CI): PR Agent
   (`.github/workflows/pr-agent.yml` + `.pr_agent.toml`; advisory
-  qodo-ai/pr-agent review — describe / review / improve when a PR opens,
-  `/review` on each push, slash commands for repository members). Needs an
+  qodo-ai/pr-agent review — describe / review when a PR opens, `/review` on
+  each push, slash commands for repository members; the Reviewer Guide's ⚡
+  row says whether there are findings, the comments on the diff lines hold
+  them). Needs an
   `OPENAI_KEY` repository secret and API billing; it is advice, never a
   required status check.
 - **Q-H1d. Optional unattended add-on** (default OFF): Auto-Factory
