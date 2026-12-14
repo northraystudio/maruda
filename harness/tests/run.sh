@@ -416,6 +416,7 @@ check "pr-agent: no keys 0.51 ignores"         "! grep -Eq '^(auto_improve|persi
 check "pr-agent: ⚡ step in both jobs"          "[[ \$(grep -c 'name: Keep the ⚡ row in the Reviewer Guide' '$PAW') -eq 2 && \$(grep -c 'id: started' '$PAW') -eq 2 ]]"
 check "pr-agent: ⚡ step is advisory"           "[[ \$(grep -c 'continue-on-error: true' '$PAW') -eq 2 ]] && grep -q 'if: \${{ !cancelled() }}' '$PAW'"
 check "pr-agent: ⚡ step edits only its run"    "grep -q 'created_at >= \$since' '$PAW' && grep -q 'maruda:pr-agent-findings' '$PAW'"
+check "pr-agent: ⚡ counts the review output"   "grep -qx 'enable_output = true' '$PA/.pr_agent.toml' && [[ \$(grep -c 'REVIEW_JSON: \${{ steps.pragent.outputs.review }}' '$PAW') -eq 2 && \$(grep -c 'id: pragent' '$PAW') -eq 2 ]]"
 check "pr-agent: pull_request, never _target"  "grep -q '^  pull_request:' '$PAW' && ! grep -q 'pull_request_target' '$PAW'"
 check "pr-agent: no workflow_run gate"         "! grep -q 'workflow_run' '$PAW'"
 check "pr-agent: branch filter rendered"       "grep -qx '      - main' '$PAW' && grep -qxF \"      - 'epic/**'\" '$PAW'"

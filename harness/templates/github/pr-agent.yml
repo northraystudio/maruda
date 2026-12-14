@@ -60,18 +60,20 @@ jobs:
         id: started
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_OUTPUT"
       - name: Run PR Agent
+        id: pragent
         # 0.51.0 — tag for the reader, digest for the runner (see the header).
         uses: docker://pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
       # pr-agent posts each finding it can anchor as a comment on the diff line
-      # and drops it from the Reviewer Guide; with every finding inline the ⚡
-      # row disappears, and "no findings" looks the same as "findings
-      # elsewhere". This step gives the run's Reviewer Guide a ⚡ row again.
-      # It counts the open, not outdated, pr-agent finding threads on the diff
-      # (a finding repeated from an earlier push is not posted twice — its first
-      # comment still counts) and edits only the Reviewer Guide this run posted.
+      # and drops it from the Reviewer Guide (a finding already posted by an
+      # earlier run is not posted again, and is dropped too). With every finding
+      # inline the ⚡ row disappears, and "no findings" looks the same as
+      # "findings elsewhere". This step puts the ⚡ row back. It counts the
+      # findings from the step output "review" (github_action_config.enable_output
+      # in .pr_agent.toml), which pr-agent writes before moving any of them
+      # inline, and edits only the Reviewer Guide this run posted.
       - name: Keep the ⚡ row in the Reviewer Guide
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -79,6 +81,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           STARTED_AT: ${{ steps.started.outputs.at }}
+          REVIEW_JSON: ${{ steps.pragent.outputs.review }}
         run: |
           set -euo pipefail
           tag='<!-- maruda:pr-agent-findings -->'
@@ -90,23 +93,17 @@ jobs:
           if [[ -z "$comment" ]]; then echo "No Reviewer Guide posted by this run."; exit 0; fi
           body=$(jq -r .body <<<"$comment")
           if [[ "$body" == *"$tag"* ]]; then echo "Already noted."; exit 0; fi
-          inline=$(gh api graphql --paginate -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F pr="$PR_NUMBER" -f query='
-            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
-              repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-                reviewThreads(first: 100, after: $endCursor) {
-                  pageInfo { hasNextPage endCursor }
-                  nodes { isResolved isOutdated comments(first: 1) { nodes { author { login } body } } }
-                } } } }' \
-            | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[]
-                | select((.isResolved | not) and (.isOutdated | not))
-                | .comments.nodes[0] // empty
-                | select((.author.login // "" | startswith("github-actions"))
-                    and (.body | contains("pr-agent-key-issue-location")))] | length')
+          if [[ -z "$REVIEW_JSON" ]]; then
+            echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
+            exit 0
+          fi
+          # "no" or an empty list when there are none.
+          count=$(jq '.key_issues_to_review | if type == "array" then map(select(type == "object")) | length else 0 end' <<<"$REVIEW_JSON")
           if [[ "$body" == *"⚡"* ]]; then
-            [[ "$inline" -gt 0 ]] || { echo "⚡ row present, no inline findings."; exit 0; }
-            text="差分の行へのコメントにも指摘 $inline 件"
-          elif [[ "$inline" -gt 0 ]]; then
-            text="指摘 $inline 件（差分の行へのコメントを参照）"
+            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; exit 0; }
+            text="今回の指摘は全部で $count 件（差分の行へのコメントを含む）"
+          elif [[ "$count" -gt 0 ]]; then
+            text="指摘 $count 件（差分の行へのコメントを参照）"
           else
             text="No major issues detected"
           fi
@@ -137,18 +134,20 @@ jobs:
         id: started
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_OUTPUT"
       - name: Run PR Agent
+        id: pragent
         # 0.51.0 — tag for the reader, digest for the runner (see the header).
         uses: docker://pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
       # pr-agent posts each finding it can anchor as a comment on the diff line
-      # and drops it from the Reviewer Guide; with every finding inline the ⚡
-      # row disappears, and "no findings" looks the same as "findings
-      # elsewhere". This step gives the run's Reviewer Guide a ⚡ row again.
-      # It counts the open, not outdated, pr-agent finding threads on the diff
-      # (a finding repeated from an earlier push is not posted twice — its first
-      # comment still counts) and edits only the Reviewer Guide this run posted.
+      # and drops it from the Reviewer Guide (a finding already posted by an
+      # earlier run is not posted again, and is dropped too). With every finding
+      # inline the ⚡ row disappears, and "no findings" looks the same as
+      # "findings elsewhere". This step puts the ⚡ row back. It counts the
+      # findings from the step output "review" (github_action_config.enable_output
+      # in .pr_agent.toml), which pr-agent writes before moving any of them
+      # inline, and edits only the Reviewer Guide this run posted.
       - name: Keep the ⚡ row in the Reviewer Guide
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -156,6 +155,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           STARTED_AT: ${{ steps.started.outputs.at }}
+          REVIEW_JSON: ${{ steps.pragent.outputs.review }}
         run: |
           set -euo pipefail
           tag='<!-- maruda:pr-agent-findings -->'
@@ -167,23 +167,17 @@ jobs:
           if [[ -z "$comment" ]]; then echo "No Reviewer Guide posted by this run."; exit 0; fi
           body=$(jq -r .body <<<"$comment")
           if [[ "$body" == *"$tag"* ]]; then echo "Already noted."; exit 0; fi
-          inline=$(gh api graphql --paginate -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F pr="$PR_NUMBER" -f query='
-            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
-              repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-                reviewThreads(first: 100, after: $endCursor) {
-                  pageInfo { hasNextPage endCursor }
-                  nodes { isResolved isOutdated comments(first: 1) { nodes { author { login } body } } }
-                } } } }' \
-            | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[]
-                | select((.isResolved | not) and (.isOutdated | not))
-                | .comments.nodes[0] // empty
-                | select((.author.login // "" | startswith("github-actions"))
-                    and (.body | contains("pr-agent-key-issue-location")))] | length')
+          if [[ -z "$REVIEW_JSON" ]]; then
+            echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
+            exit 0
+          fi
+          # "no" or an empty list when there are none.
+          count=$(jq '.key_issues_to_review | if type == "array" then map(select(type == "object")) | length else 0 end' <<<"$REVIEW_JSON")
           if [[ "$body" == *"⚡"* ]]; then
-            [[ "$inline" -gt 0 ]] || { echo "⚡ row present, no inline findings."; exit 0; }
-            text="差分の行へのコメントにも指摘 $inline 件"
-          elif [[ "$inline" -gt 0 ]]; then
-            text="指摘 $inline 件（差分の行へのコメントを参照）"
+            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; exit 0; }
+            text="今回の指摘は全部で $count 件（差分の行へのコメントを含む）"
+          elif [[ "$count" -gt 0 ]]; then
+            text="指摘 $count 件（差分の行へのコメントを参照）"
           else
             text="No major issues detected"
           fi

@@ -24,6 +24,10 @@ pr_actions = ["opened", "reopened", "ready_for_review"]
 # re-run /describe on every push too.
 handle_push_trigger = true
 push_commands = ["/review"]
+# The review as JSON in the step output "review" (pr-agent's default, set
+# here so it stays on): the workflow's ⚡ step counts this run's findings
+# from it, including those posted only as comments on the diff lines.
+enable_output = true
 
 [pr_reviewer]
 # A new "PR Reviewer Guide" comment per run. The default (true) rewrites the
