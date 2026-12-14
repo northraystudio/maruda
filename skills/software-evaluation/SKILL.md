@@ -41,7 +41,7 @@ Read files in this order to build context efficiently:
 6. Tests — coverage gaps reveal risk areas
 7. Config / secrets management — `env`, `.env.example`, config files
 
-> For large codebases (50+ files), sample strategically: read 2–3 representative files per layer rather than every file.
+> For large codebases (50+ files), sample strategically: read 2–3 representative files per layer rather than every file. Record which files you read in the report's **Coverage** — a sampled layer is scored on those files, not on the whole layer.
 
 ---
 
@@ -205,6 +205,7 @@ Before writing the report, verify:
 - [ ] P0 blockers are explicitly called out in the Executive Summary
 - [ ] Roadmap items are concrete (specific files/functions named, not general advice)
 - [ ] Stack context is acknowledged (prototype vs. production, team size)
+- [ ] Coverage lists every top-level directory or layer as `read`, `sampled` (with the files) or `not read` (with the reason), and adds a `pillar` row marked `thin evidence`, with a next step, for any pillar whose score rests on little evidence
 - [ ] Output file path follows the naming convention: `docs/evaluation/[directory_name].YYYYMMDD.md`
 - [ ] JSON summary file is saved alongside the report: `docs/evaluation/[directory_name].YYYYMMDD.json`
 
@@ -276,6 +277,20 @@ In addition to the Markdown report, produce a machine-readable JSON summary for 
 | Security Posture (Design-Level) | X/10 | [one-line justification with evidence] |
 | DX & Cognitive Load | X/10 | [one-line justification with evidence] |
 | **Overall** | **X/10** | [weighted average, explain any weighting] |
+
+---
+
+## Coverage
+
+What this evaluation read and what it did not — facts from this run only, no standing disclaimers.
+
+| Target | Kind | Result | Reason / note | Next step |
+|--------|------|--------|---------------|-----------|
+| `src/api/` | directory | read | all 14 files | |
+| `src/services/` | directory | sampled | `user.ts`, `order.ts`, `payment.ts` of 31 files | |
+| `src/generated/` | directory | not read | generated OpenAPI client | |
+| `vendor/` | directory | not read | third-party code | |
+| Observability & Operability | pillar | thin evidence | scored on code only; no dashboards or alert rules in this repository | Human review of the monitoring setup |
 
 ---
 
