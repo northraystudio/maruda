@@ -405,7 +405,17 @@ bash "$SETUP" --target "$PA" --langs go --pr-agent >"$WORK/pragent.out" 2>&1
 check "pr-agent: workflow + toml written"      "[[ -f '$PAW' && -f '$PA/.pr_agent.toml' ]]"
 check "pr-agent: own status row, secret named" "grep -q 'pr-agent:   written=2 kept=0 proposed=0.*OPENAI_KEY' '$WORK/pragent.out'"
 check "pr-agent: CI count unchanged"          "grep -q 'written=$CI_FILES kept=0 proposed=0 (ci.yml' '$WORK/pragent.out'"
-check "pr-agent: action pinned to tag SHA"     "grep -Eq 'uses: qodo-ai/pr-agent@[0-9a-f]{40} # v[0-9.]+' '$PAW'"
+# The action's own Dockerfile pulls a rolling image tag, so only an image
+# digest pins the pr-agent version; both jobs must run the same one.
+PA_USES_RE='uses: docker://pragent/pr-agent:[0-9]+[.][0-9]+[.][0-9]+-github_action@sha256:[0-9a-f]{64}$'
+check "pr-agent: image pinned by digest"       "[[ \$(grep -cE '$PA_USES_RE' '$PAW') -eq 2 && \$(grep -c 'uses: ' '$PAW') -eq 2 ]]"
+check "pr-agent: both jobs, same image"        "[[ \$(grep -oE '$PA_USES_RE' '$PAW' | sort -u | wc -l) -eq 1 ]]"
+check "pr-agent: no qodo-ai action ref"        "! grep -q 'uses: qodo-ai/pr-agent' '$PAW'"
+check "pr-agent: new Guide per run"            "grep -qx 'persistent_comment = false' '$PA/.pr_agent.toml' && grep -qx '\\[pr_reviewer\\]' '$PA/.pr_agent.toml'"
+check "pr-agent: no keys 0.51 ignores"         "! grep -Eq '^(auto_improve|persistent_comment = true)' '$PA/.pr_agent.toml' && ! grep -qx '\\[pr_code_suggestions\\]' '$PA/.pr_agent.toml'"
+check "pr-agent: ⚡ step in both jobs"          "[[ \$(grep -c 'name: Keep the ⚡ row in the Reviewer Guide' '$PAW') -eq 2 && \$(grep -c 'id: started' '$PAW') -eq 2 ]]"
+check "pr-agent: ⚡ step is advisory"           "[[ \$(grep -c 'continue-on-error: true' '$PAW') -eq 2 ]] && grep -q 'if: \${{ !cancelled() }}' '$PAW'"
+check "pr-agent: ⚡ step edits only its run"    "grep -q 'created_at >= \$since' '$PAW' && grep -q 'maruda:pr-agent-findings' '$PAW'"
 check "pr-agent: pull_request, never _target"  "grep -q '^  pull_request:' '$PAW' && ! grep -q 'pull_request_target' '$PAW'"
 check "pr-agent: no workflow_run gate"         "! grep -q 'workflow_run' '$PAW'"
 check "pr-agent: branch filter rendered"       "grep -qx '      - main' '$PAW' && grep -qxF \"      - 'epic/**'\" '$PAW'"
@@ -457,7 +467,8 @@ check "pr-agent: never a required check"       "! grep -q 'PR Agent' '$PAP/paylo
 # A tag can be repointed at any commit, so a tag reference does not pin
 # anything. Run last, so every target generated above is covered.
 unpinned_uses() { # $1: a .github/workflows directory → prints the unpinned count
-  grep -rhE '\buses: ' "$1" 2>/dev/null | grep -cvE 'uses: [^@[:space:]]+@[0-9a-f]{40} # v[0-9]' || true
+  grep -rhE '\buses: ' "$1" 2>/dev/null \
+    | grep -cvE 'uses: ([^@[:space:]]+@[0-9a-f]{40} # v[0-9]|docker://[^@[:space:]]+@sha256:[0-9a-f]{64}$)' || true
 }
 for t in full jsonly pyonly bunts flow; do
   wf="$WORK/$t/.github/workflows"
@@ -470,6 +481,8 @@ check "pin: pr-agent target is SHA-pinned"  "[[ \$(unpinned_uses '$PA/.github/wo
 mkdir -p "$WORK/pinprobe"
 printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' >"$WORK/pinprobe/probe.yml"
 check "pin: detector counts a mutable tag" "[[ \$(unpinned_uses '$WORK/pinprobe') -eq 1 ]]"
+printf 'jobs:\n  a:\n    steps:\n      - uses: docker://pragent/pr-agent:github_action\n' >"$WORK/pinprobe/probe.yml"
+check "pin: detector counts a mutable image" "[[ \$(unpinned_uses '$WORK/pinprobe') -eq 1 ]]"
 
 # ── 10. --plugin registers the marketplace ───
 # Claude Code does not auto-install from settings, so the flag's whole job is

@@ -87,11 +87,16 @@ With `--langs` (skipped by `--minimal` and `--no-ci`):
 With `--pr-agent`:
 
 - `.github/workflows/pr-agent.yml` and `.pr_agent.toml` — advisory AI review
-  via [qodo-ai/pr-agent](https://github.com/qodo-ai/pr-agent) (describe /
-  review / improve when a PR opens, `/review` on each push, slash commands for
-  repository members; action pinned to a release-tag SHA). Opt-in because it
-  needs an `OPENAI_KEY` repository secret and API billing. **Never a required
-  check**, and it composes with `--no-ci` for projects that already have CI
+  via [qodo-ai/pr-agent](https://github.com/qodo-ai/pr-agent) (describe and
+  review when a PR opens, `/review` on each push, slash commands for
+  repository members; the pr-agent image is pinned by digest, so the version
+  does not move between runs). Opt-in because it needs an `OPENAI_KEY`
+  repository secret and API billing. **Never a required check**, and it
+  composes with `--no-ci` for projects that already have CI.
+  Reading the result: every run posts a new **PR Reviewer Guide** comment, and
+  its ⚡ row says whether there are findings — "No major issues detected", or
+  a count. The findings themselves are the github-actions[bot] comments on the
+  diff lines under **Files changed**
 
 With `--auto-factory`:
 
