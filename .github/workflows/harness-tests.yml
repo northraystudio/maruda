@@ -1,0 +1,32 @@
+# Runs maruda's own tests: the installer (harness/scripts/setup.sh), the hook
+# templates and the Auto-Factory workflow template (harness/tests/run.sh).
+# No paths: filter — a check that may become required must report on every PR,
+# or a PR that touches none of the paths waits for it forever (#80).
+name: Harness Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Harness tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check the tools the tests need
+        # run.sh skips its YAML checks when ruby is missing; in CI that skip must not
+        # pass silently, so a runner image without one of these fails here instead.
+        run: |
+          for tool in git jq ruby; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is not installed"; exit 1; }
+          done
+
+      - name: Run harness/tests/run.sh
+        run: bash harness/tests/run.sh
