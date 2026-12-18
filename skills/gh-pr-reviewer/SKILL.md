@@ -282,7 +282,7 @@ calls the ordinary mode on its uncommitted working tree.
 
 ### Before reading anything
 
-Both of these end the review with `RESULT: FAIL` and one Important finding naming the
+Each of these ends the review with `RESULT: FAIL` and one Important finding naming the
 cause — nothing was read, so nothing may pass:
 
 1. **The working tree must be clean.** If `git status --porcelain` prints anything —
@@ -290,6 +290,8 @@ cause — nothing was read, so nothing may pass:
    commit; a review of anything else does not describe it.
 2. **The base must be here.** If `git cat-file -e <base>^{commit}` fails, do not fetch it
    and do not fall back to any other source.
+3. **The intent must be here.** If `<in-dir>/plan.md` is missing or empty, do not fall
+   back to `INTENT: none`: a pass without the plan would look like a pass against it.
 
 The header is still complete when the review stops here: `BASELINE: <base>@<its first 7
 characters>`, `HEAD:` the current commit, `READ: not independent` (nothing was read), and
