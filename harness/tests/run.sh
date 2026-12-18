@@ -744,6 +744,28 @@ DV_SKILL="$ROOT/skills/data-validation/SKILL.md"
 check "skills: personal-data mask rows present"   "[[ \$(pii_rows '$VS_SKILL' | wc -l) -eq 5 ]]"
 check "skills: personal-data mask rows identical" "diff <(pii_rows '$VS_SKILL') <(pii_rows '$DV_SKILL')"
 
+# ── 8d. Skills: one unattended contract, three copies (#101) ──
+# gh-issue-planner, gh-issue-resolver and gh-pr-reviewer each work on their own, so the
+# --unattended contract is kept word for word in all three and must not drift. A caller
+# (e.g. an orchestrator's adapter) reads the headers it defines.
+contract_block() { sed -n '/^<!-- unattended-contract:begin -->$/,/^<!-- unattended-contract:end -->$/p' "$1"; }
+PL_SKILL="$ROOT/skills/gh-issue-planner/SKILL.md"
+RS_SKILL="$ROOT/skills/gh-issue-resolver/SKILL.md"
+RV_SKILL="$ROOT/skills/gh-pr-reviewer/SKILL.md"
+for f in "$PL_SKILL" "$RS_SKILL" "$RV_SKILL"; do
+  n="$(basename "$(dirname "$f")")"
+  check "unattended: $n has the contract block once" "[[ \$(grep -c '^<!-- unattended-contract:begin -->\$' '$f') -eq 1 && \$(grep -c '^<!-- unattended-contract:end -->\$' '$f') -eq 1 ]]"
+  check "unattended: $n contract names CONTRACT: 1"   "contract_block '$f' | grep -qF 'CONTRACT: 1'"
+  check "unattended: $n defines --unattended"         "grep -qF '## Unattended mode: \`--unattended <in-dir> <out-dir>\`' '$f'"
+done
+check "unattended: contract identical (planner, resolver)" "diff <(contract_block '$PL_SKILL') <(contract_block '$RS_SKILL')"
+check "unattended: contract identical (planner, reviewer)" "diff <(contract_block '$PL_SKILL') <(contract_block '$RV_SKILL')"
+check "unattended: planner header leads with marker + CONTRACT" "grep -A1 -xF '<!-- gh-issue-planner:unattended-result -->' '$PL_SKILL' | grep -qx 'CONTRACT: 1'"
+check "unattended: resolver header leads with marker + CONTRACT" "grep -A1 -F '<!-- gh-issue-resolver:unattended-result -->' '$RS_SKILL' | grep -q '^ *CONTRACT: 1\$'"
+check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -qx 'CONTRACT: 1' && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -qx 'HEAD: <full sha of HEAD>'"
+# Auto-Factory (deprecated, removed in #107) still runs the --auto mode; it must stay until then.
+check "unattended: --auto kept in planner and resolver" "grep -qF '## Unattended mode: \`--auto <in-dir> <out-dir>\`' '$PL_SKILL' && grep -qF '## Unattended mode: \`--auto <in-dir> <out-dir>\`' '$RS_SKILL'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

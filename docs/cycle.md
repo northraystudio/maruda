@@ -89,6 +89,18 @@ limits, what already failed goes to `report-to-issues` — and opens a single PR
 No child PRs; CI and the human review run once, on the PR into the integration branch.
 Branch protection does not apply to `epic/**` by design: the gate is that PR.
 
+## Called by an orchestrator: `--unattended`
+
+`gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` can also be run by a caller
+that drives the cycle itself — maruda-office (coming soon), or a script of your own —
+with `--unattended <in-dir> <out-dir>`. Input comes from files, results go to files
+behind a fixed header (`CONTRACT: 1`, `VERDICT` / `RESULT`, `HUMAN-REVIEW`, …), and a
+question a person would have answered comes back as `decision-required` instead of
+being decided. In this mode the skills never run `gh`, never commit, push or open a PR,
+and never write to an Issue. That is how they behave, not a sandbox: the caller withholds
+credentials, network and write access. The contract is written out in each skill's
+`SKILL.md`.
+
 ## Unattended: Auto-Factory (opt-in)
 
 > **Deprecated.** Auto-Factory will be removed in a later release
