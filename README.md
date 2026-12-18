@@ -167,6 +167,11 @@ once as a whole — the epic branch against every member's plan — before its P
 
 ### Auto-Factory (opt-in)
 
+> **Deprecated.** Auto-Factory will be removed in a later release
+> ([docs/adr/0009](docs/adr/0009-deprecate-auto-factory.md)). Unattended runs move to
+> maruda-office (coming soon), a separate product. Existing installs keep working until
+> the removal; `setup` no longer offers it.
+
 `setup.sh --auto-factory` adds a workflow for Issues small enough not to need a
 person at the terminal: a write-access user labels a `bug` / `chore` / `docs` /
 `test` Issue `auto`, and GitHub Actions plans it, implements it and opens a Pull

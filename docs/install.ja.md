@@ -93,6 +93,11 @@ less install.sh && bash install.sh --langs go
 
 `--auto-factory` を付けると：
 
+> **非推奨。** Auto-Factory は今後のリリースで削除します
+> （[adr/0009](adr/0009-deprecate-auto-factory.md)、英語）。無人実行は、別製品
+> maruda-office (coming soon) に移ります。導入済みの環境は削除まで動き続けます。`setup` はもう
+> 提案しません。
+
 - `.github/workflows/maruda-auto.yml` と `.github/scripts/maruda-auto-guard.sh` —
   書き込み権限のある人が `auto` ラベルを付けると、小さな `bug` / `chore` / `docs` /
   `test` の Issue を無人で計画・実装し、人がマージする通常の PR で終わります。

@@ -692,6 +692,11 @@ AF="$WORK/af"; mkdir -p "$AF"
 bash "$SETUP" --target "$AF" --langs typescript --pm npm --auto-factory >"$WORK/af.out" 2>&1
 PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1)"
 check "auto-factory: workflow written"                 "[[ -f '$AF/.github/workflows/maruda-auto.yml' ]]"
+# Deprecated (docs/adr/0009): still installed, but every surface says so.
+check "auto-factory: warns it is deprecated, names the alternative" "grep -qF 'warning: --auto-factory is deprecated (docs/adr/0009)' '$WORK/af.out' && grep -qF 'use maruda-office (coming soon)' '$WORK/af.out'"
+check "auto-factory: status row says DEPRECATED"       "grep -q '^  auto-factory: written=.* DEPRECATED (docs/adr/0009; use maruda-office (coming soon))$' '$WORK/af.out'"
+check "auto-factory: checklist leads with the deprecation" "grep -F 'Auto-Factory' '$AF/docs/harness-checklist.md' | head -1 | grep -qF 'Auto-Factory is **deprecated**'"
+check "auto-factory: no deprecation warning without the flag" "[[ -s '$WORK/pragent.out' ]] && ! grep -q 'auto-factory is deprecated' '$WORK/pragent.out'"
 check "auto-factory: guard written and executable"     "[[ -x '$AF/.github/scripts/maruda-auto-guard.sh' ]]"
 check "auto-factory: guard is the template's"          "cmp -s '$ROOT/harness/templates/github/maruda-auto-guard.sh' '$AF/.github/scripts/maruda-auto-guard.sh'"
 check "auto-factory: no placeholder left"              "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$AF/.github/workflows/maruda-auto.yml'"
