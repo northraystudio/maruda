@@ -165,6 +165,10 @@ no memory of writing it:
 - **Without subagents**: re-read the diff yourself from the top, file by file, against the
   same list, and say in the report that the read was not independent.
 
+`READ: independent` is a claim about what happened, not about what was intended: write it
+only when a separate fresh-context reader actually ran in this review. If you cannot point
+to that run, write `not independent`.
+
 One reader, one pass. Do not build voting, multiple reviewers or effort levels here; a
 project that wants a deeper review runs its platform's own review on top
 (e.g. Claude Code's `/code-review`).
@@ -286,6 +290,10 @@ cause — nothing was read, so nothing may pass:
    commit; a review of anything else does not describe it.
 2. **The base must be here.** If `git cat-file -e <base>^{commit}` fails, do not fetch it
    and do not fall back to any other source.
+
+The header is still complete when the review stops here: `BASELINE: <base>@<its first 7
+characters>`, `HEAD:` the current commit, `READ: not independent` (nothing was read), and
+every other line as listed below.
 
 Then the workflow above runs with these differences: the intent (Step 1) is
 `<in-dir>/plan.md`; the diff (Step 2) is `git diff <base>...HEAD`; nothing is read
