@@ -39,7 +39,8 @@ Options:
   --no-rules        Skip .claude/rules/maruda-cycle.md
   --no-env-guard    Skip .gitignore/.env.example handling (.env entries and the chosen languages' dependency dirs)
   --pr-agent        Add the advisory PR Agent workflow (qodo-ai/pr-agent; needs the OPENAI_KEY secret; never a required check)
-  --auto-factory    Add the Auto-Factory workflow (an `auto` label lets a small Issue be planned and implemented
+  --auto-factory    DEPRECATED (docs/adr/0009; removed in a later release — use maruda-office for unattended runs).
+                    Add the Auto-Factory workflow (an `auto` label lets a small Issue be planned and implemented
                     unattended, ending in a PR a person merges; needs an API key, a GitHub App and branch protection)
   --protect         Apply branch protection (required status checks) via gh CLI
   --plugin          Register the maruda Claude Code plugin in .claude/settings.json
@@ -62,6 +63,7 @@ review, opt-in; composes with --no-ci, not with --minimal).
 --auto-factory adds .github/workflows/maruda-auto.yml + .github/scripts/maruda-auto-guard.sh
 (opt-in; composes with --no-ci, not with --minimal). The workflow loads the maruda
 plugin at this harness's release tag, or at --plugin-ref when one is given.
+Auto-Factory is deprecated (docs/adr/0009) and will be removed in a later release.
 --plugin only records the marketplace and marks the plugin enabled; Claude Code
 does not auto-install from settings, so each user still runs /plugin install once.
 The final checklist prints the exact commands.
@@ -140,6 +142,10 @@ fi
 if [[ "$AUTO_FACTORY" == "1" && "$MINIMAL" == "1" ]]; then
   echo "error: --auto-factory cannot be combined with --minimal (it needs a language to run the tests; use --langs, optionally with --no-ci)" >&2
   exit 1
+fi
+
+if [[ "$AUTO_FACTORY" == "1" ]]; then
+  echo "warning: --auto-factory is deprecated (docs/adr/0009) and will be removed in a later release. For unattended runs, use maruda-office. The files are still written this time." >&2
 fi
 
 if [[ "$PR_AGENT" == "1" && "$MINIMAL" == "1" ]]; then
@@ -918,7 +924,7 @@ EOF
     esac
   fi
 }
-ST_AUTO="disabled (opt-in: --auto-factory; unattended plan + implement behind an \`auto\` label)"
+ST_AUTO="disabled (deprecated opt-in: --auto-factory, see docs/adr/0009; unattended plan + implement behind an \`auto\` label)"
 if [[ "$AUTO_FACTORY" == "1" ]]; then
   # The plugin the workflow loads: this harness's own release, unless pinned explicitly.
   AUTO_PLUGIN_REF="$PLUGIN_REF"
@@ -962,7 +968,7 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
   rm -f "$tmp_af"
   install_file "$TEMPLATES/github/maruda-auto-guard.sh" "$TARGET/.github/scripts/maruda-auto-guard.sh"; af_count
   chmod +x "$TARGET/.github/scripts/maruda-auto-guard.sh" 2>/dev/null || true
-  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection"
+  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection — DEPRECATED (docs/adr/0009; use maruda-office)"
 fi
 
 # ── .env guard ───────────────────────────────
@@ -1016,6 +1022,7 @@ pr_agent_checklist_items() {
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
 }
 auto_factory_checklist_items() {
+  echo "- [ ] Auto-Factory is **deprecated** (\`docs/adr/0009\` in maruda) and will be removed in a later release — for unattended runs, move to maruda-office"
   echo "- [ ] Auto-Factory: **do not use it without branch protection** on \`$INTEGRATION_BRANCH\` — auto PRs are ordinary PRs, and protection is what stops an unreviewed merge"
   echo "- [ ] Auto-Factory: create a GitHub App (Contents, Pull requests, Issues: read and write; no webhook), install it on this repository only, then add the variable \`MARUDA_AUTO_APP_CLIENT_ID\` and the secret \`MARUDA_AUTO_APP_PRIVATE_KEY\`"
   echo "- [ ] Auto-Factory: add the secret \`ANTHROPIC_API_KEY\` — a key used only here, in a workspace with a spend limit set at the provider (the workflow's own budget cap does not bind a leaked key)"

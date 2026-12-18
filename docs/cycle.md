@@ -91,6 +91,11 @@ Branch protection does not apply to `epic/**` by design: the gate is that PR.
 
 ## Unattended: Auto-Factory (opt-in)
 
+> **Deprecated.** Auto-Factory will be removed in a later release
+> ([adr/0009](adr/0009-deprecate-auto-factory.md)). Unattended runs move to
+> maruda-office, a separate product in development. Existing installs keep working until
+> the removal; `setup` no longer offers it.
+
 Where a project installed it (`setup.sh --auto-factory`), the Plan and Resolve steps
 can run without a person for one Issue at a time: a write-access user labels a small
 `bug` / `chore` / `docs` / `test` Issue `auto`. The workflow freezes the Issue as it was

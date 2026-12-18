@@ -100,6 +100,11 @@ With `--pr-agent`:
 
 With `--auto-factory`:
 
+> **Deprecated.** Auto-Factory will be removed in a later release
+> ([adr/0009](adr/0009-deprecate-auto-factory.md)). Unattended runs move to
+> maruda-office, a separate product in development. Existing installs keep working until
+> the removal; `setup` no longer offers it.
+
 - `.github/workflows/maruda-auto.yml` and `.github/scripts/maruda-auto-guard.sh` —
   a write-access user's `auto` label lets a small `bug` / `chore` / `docs` / `test`
   Issue be planned and implemented unattended, ending in an ordinary PR a person
@@ -138,7 +143,7 @@ only runs project-installed formatters and never downloads code.
 | `--no-ci` | Skip the GitHub Actions workflows |
 | `--no-format-hook` / `--no-bash-guard` / `--no-guidance-hooks` / `--no-rules` / `--no-env-guard` | Skip one component; `settings.json` is filtered to match |
 | `--pr-agent` | Add the advisory PR Agent (composes with `--no-ci`, not with `--minimal`) |
-| `--auto-factory` | Add the Auto-Factory workflow and guard (composes with `--no-ci`, not with `--minimal`; the plugin is pinned to this harness's release tag, or to `--plugin-ref`) |
+| `--auto-factory` | **Deprecated** ([adr/0009](adr/0009-deprecate-auto-factory.md)). Add the Auto-Factory workflow and guard (composes with `--no-ci`, not with `--minimal`; the plugin is pinned to this harness's release tag, or to `--plugin-ref`) |
 | `--protect` | Apply required status checks via `gh` (needs repo admin on a pushed default branch) |
 | `--plugin` / `--plugin-ref REF` | Record the marketplace and plugin in `.claude/settings.json`, optionally pinned to a tag. Mutually exclusive with `--with-skills` |
 | `--with-skills` | Also run `npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy` |
