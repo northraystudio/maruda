@@ -12,7 +12,7 @@ plan, implement and a Pull Request without a person at the terminal. It is the o
 of maruda that runs the cycle on its own: it carries a queue (the label), a run state
 (the workflow), and a decision about when a change may proceed without a person.
 
-Those are the concerns of a separate product, maruda-office: an Issue queue, coordination
+Those are the concerns of a separate product, maruda-office (coming soon): an Issue queue, coordination
 between agents, parallel runs, state, decision requests to a person, risk-based merging,
 Epics and a UI. Keeping a second, smaller orchestrator inside maruda would mean two places
 that decide when an agent may act alone, with two sets of safety controls to keep equal.

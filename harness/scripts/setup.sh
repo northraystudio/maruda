@@ -39,7 +39,7 @@ Options:
   --no-rules        Skip .claude/rules/maruda-cycle.md
   --no-env-guard    Skip .gitignore/.env.example handling (.env entries and the chosen languages' dependency dirs)
   --pr-agent        Add the advisory PR Agent workflow (qodo-ai/pr-agent; needs the OPENAI_KEY secret; never a required check)
-  --auto-factory    DEPRECATED (docs/adr/0009; removed in a later release — use maruda-office for unattended runs).
+  --auto-factory    DEPRECATED (docs/adr/0009; removed in a later release — use maruda-office (coming soon) for unattended runs).
                     Add the Auto-Factory workflow (an `auto` label lets a small Issue be planned and implemented
                     unattended, ending in a PR a person merges; needs an API key, a GitHub App and branch protection)
   --protect         Apply branch protection (required status checks) via gh CLI
@@ -145,7 +145,7 @@ if [[ "$AUTO_FACTORY" == "1" && "$MINIMAL" == "1" ]]; then
 fi
 
 if [[ "$AUTO_FACTORY" == "1" ]]; then
-  echo "warning: --auto-factory is deprecated (docs/adr/0009) and will be removed in a later release. For unattended runs, use maruda-office. The files are still written this time." >&2
+  echo "warning: --auto-factory is deprecated (docs/adr/0009) and will be removed in a later release. For unattended runs, use maruda-office (coming soon). The files are still written this time." >&2
 fi
 
 if [[ "$PR_AGENT" == "1" && "$MINIMAL" == "1" ]]; then
@@ -968,7 +968,7 @@ if [[ "$AUTO_FACTORY" == "1" ]]; then
   rm -f "$tmp_af"
   install_file "$TEMPLATES/github/maruda-auto-guard.sh" "$TARGET/.github/scripts/maruda-auto-guard.sh"; af_count
   chmod +x "$TARGET/.github/scripts/maruda-auto-guard.sh" 2>/dev/null || true
-  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection — DEPRECATED (docs/adr/0009; use maruda-office)"
+  ST_AUTO="written=$af_written kept=$af_kept proposed=$af_proposed (maruda-auto.yml, maruda-auto-guard.sh; plugin @ $AUTO_PLUGIN_REF$auto_ref_note) — needs ANTHROPIC_API_KEY, MARUDA_AUTO_APP_CLIENT_ID (variable), MARUDA_AUTO_APP_PRIVATE_KEY and branch protection — DEPRECATED (docs/adr/0009; use maruda-office (coming soon))"
 fi
 
 # ── .env guard ───────────────────────────────
@@ -1022,7 +1022,7 @@ pr_agent_checklist_items() {
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
 }
 auto_factory_checklist_items() {
-  echo "- [ ] Auto-Factory is **deprecated** (\`docs/adr/0009\` in maruda) and will be removed in a later release — for unattended runs, move to maruda-office"
+  echo "- [ ] Auto-Factory is **deprecated** (\`docs/adr/0009\` in maruda) and will be removed in a later release — for unattended runs, move to maruda-office (coming soon)"
   echo "- [ ] Auto-Factory: **do not use it without branch protection** on \`$INTEGRATION_BRANCH\` — auto PRs are ordinary PRs, and protection is what stops an unreviewed merge"
   echo "- [ ] Auto-Factory: create a GitHub App (Contents, Pull requests, Issues: read and write; no webhook), install it on this repository only, then add the variable \`MARUDA_AUTO_APP_CLIENT_ID\` and the secret \`MARUDA_AUTO_APP_PRIVATE_KEY\`"
   echo "- [ ] Auto-Factory: add the secret \`ANTHROPIC_API_KEY\` — a key used only here, in a workspace with a spend limit set at the provider (the workflow's own budget cap does not bind a leaked key)"

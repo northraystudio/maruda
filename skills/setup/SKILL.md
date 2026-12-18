@@ -134,7 +134,7 @@ confirm of the defaults is enough. Propose these defaults:
 - **Q-H1d. Auto-Factory — deprecated, never offered** (`docs/adr/0009`). Do not ask
   this question and do not propose it. Only when the user asks for Auto-Factory (or for
   unattended runs behind an `auto` label) by name: say first that it is deprecated and
-  will be removed in a later release, and that unattended runs move to maruda-office;
+  will be removed in a later release, and that unattended runs move to maruda-office (coming soon);
   then, if they still want it, say plainly what it needs — a dedicated Anthropic API key
   with a provider-side spend limit, a GitHub App (variable `MARUDA_AUTO_APP_CLIENT_ID`,
   secret `MARUDA_AUTO_APP_PRIVATE_KEY`), **branch protection**, and CI that passes no

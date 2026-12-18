@@ -164,8 +164,8 @@ Issue を 1 件ずつ進める場合は、1 件ごとにレビューします。
 ### Auto-Factory（オプトイン）
 
 > **非推奨。** Auto-Factory は今後のリリースで削除します
-> （[docs/adr/0009](docs/adr/0009-deprecate-auto-factory.md)、英語）。無人実行は、開発中の
-> 別製品 maruda-office に移ります。導入済みの環境は削除まで動き続けます。`setup` はもう
+> （[docs/adr/0009](docs/adr/0009-deprecate-auto-factory.md)、英語）。無人実行は、別製品
+> maruda-office (coming soon) に移ります。導入済みの環境は削除まで動き続けます。`setup` はもう
 > 提案しません。
 
 `setup.sh --auto-factory` で、端末に人が張り付く必要のない小さな Issue 向けの

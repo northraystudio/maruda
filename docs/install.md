@@ -102,7 +102,7 @@ With `--auto-factory`:
 
 > **Deprecated.** Auto-Factory will be removed in a later release
 > ([adr/0009](adr/0009-deprecate-auto-factory.md)). Unattended runs move to
-> maruda-office, a separate product in development. Existing installs keep working until
+> maruda-office (coming soon), a separate product. Existing installs keep working until
 > the removal; `setup` no longer offers it.
 
 - `.github/workflows/maruda-auto.yml` and `.github/scripts/maruda-auto-guard.sh` —
