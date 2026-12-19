@@ -131,15 +131,6 @@ confirm of the defaults is enough. Propose these defaults:
   them). Needs an
   `OPENAI_KEY` repository secret and API billing; it is advice, never a
   required status check.
-- **Q-H1d. Auto-Factory — deprecated, never offered** (`docs/adr/0009`). Do not ask
-  this question and do not propose it. Only when the user asks for Auto-Factory (or for
-  unattended runs behind an `auto` label) by name: say first that it is deprecated and
-  will be removed in a later release, and that unattended runs move to maruda-office (coming soon);
-  then, if they still want it, say plainly what it needs — a dedicated Anthropic API key
-  with a provider-side spend limit, a GitHub App (variable `MARUDA_AUTO_APP_CLIENT_ID`,
-  secret `MARUDA_AUTO_APP_PRIVATE_KEY`), **branch protection**, and CI that passes no
-  secrets to tests on PRs (`docs/adr/0008`). Maps to `--auto-factory`; composes with
-  `--no-ci`, never with `--minimal`.
 - **Q-H1c. How the skills get installed** (single choice, propose *plugin*):
   - **plugin** — the Claude Code plugin. Commands are namespaced
     (`/maruda:spec-doc`), and the skills always match the `setup.sh` that
@@ -201,7 +192,7 @@ modified. Wait for explicit approval. On approval, apply as follows.
    `--no-format-hook`, bash guard OFF → `--no-bash-guard`, guidance hooks
    OFF → `--no-guidance-hooks`, rules OFF → `--no-rules`, .env guard OFF →
    `--no-env-guard`, PR Agent ON → `--pr-agent` (allowed with `--no-ci`,
-   never with `--minimal`), Auto-Factory ON (only when the user asked for it, Q-H1d) → `--auto-factory` (same rule). If the user wants branch protection applied and `gh`
+   never with `--minimal`). If the user wants branch protection applied and `gh`
    is authenticated with admin rights, add `--protect`.
    The installer never overwrites existing files, which is exactly the
    merge-safe behavior wanted here.
@@ -242,7 +233,6 @@ Print a final checklist:
   flow:       integration branch: <branch> | default: <individual|batch|stack>
   protection: configured / NOT CONFIGURED / applied
   pr-agent:   disabled / written (OPENAI_KEY secret required)
-  auto-factory: disabled / written (API key, GitHub App and branch protection required) — DEPRECATED (docs/adr/0009)
   next:       restart Claude Code to load hooks, then try /maruda:software-evaluation .
 ```
 

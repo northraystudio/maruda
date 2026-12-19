@@ -1,5 +1,5 @@
 # Runs maruda's own tests: the installer (harness/scripts/setup.sh), the hook
-# templates and the Auto-Factory workflow template (harness/tests/run.sh).
+# templates (harness/tests/run.sh).
 # No paths: filter — a check that may become required must report on every PR,
 # or a PR that touches none of the paths waits for it forever (#80).
 name: Harness Tests
