@@ -71,7 +71,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## 何が手に入るか
 
-スキルは 15 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
+スキルは 16 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
 書き換えません。
 
 | スキル | 何をするか |
@@ -80,7 +80,8 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 | [vulnerability-scan](skills/vulnerability-scan/SKILL.md) | Semgrep を使った OWASP ベースのセキュリティ監査。深刻度と修正方針付き |
 | [dependency-audit](skills/dependency-audit/SKILL.md) | 版を固定した Trivy で、ロックファイルと指定したコンテナイメージの既知の脆弱性を調べる。見た範囲を残し、見られなかったものは 0 件ではなく「未実施」と書く |
 | [data-validation](skills/data-validation/SKILL.md) | 自前のフィクスチャか明示的に設定した非本番接続を読み、件数・NULL 率・分布・一意性・参照整合性・書式を検証する |
-| [spec-doc](skills/spec-doc/SKILL.md) | コードから「生きた仕様書」を生成・同期し、ドキュメントと実装の乖離をなくす |
+| [spec-interview](skills/spec-interview/SKILL.md) | プロジェクトの企画・要件（`docs/SPEC.md`）を対話で固める。足りない・薄い・矛盾している項目だけを聞き、承認後に書く |
+| [spec-doc](skills/spec-doc/SKILL.md) | コードから「生きた仕様書」（`docs/SPEC_FROM_CODE.md`）を生成・同期し、ドキュメントと実装の乖離をなくす |
 | [progress-dashboard](skills/progress-dashboard/SKILL.md) | 品質・SAST・依存の監査の推移をタブごとに見る HTML ダッシュボード |
 | [report-to-issues](skills/report-to-issues/SKILL.md) | 評価・監査レポートを対話的に GitHub Issue に登録する |
 | [sakuda-triage](skills/sakuda-triage/SKILL.md) | [sakuda](https://github.com/northraystudio/sakuda)（DAST）の検出を MCP 経由で取得し、ソースと突き合わせて confirmed / false-positive / accepted を `file:line` 付きで判定する。sakuda への書き戻しは承認後だけ |
@@ -109,6 +110,9 @@ graph LR
     Rules["📐 ルール化<br/>rule-proposer"]
     Triage["🔎 DAST 精査<br/>sakuda-triage"]
 
+    Spec["📝 企画・要件<br/>spec-interview"]
+
+    Spec -- "docs/SPEC.md（プロジェクトの意図）" --> Draft
     Idea["💡 ざっくりした要望"] -- "ゆるい「やりたいこと」" --> Draft
     Diagnose -- "レポート + JSON" --> Visualize
     Diagnose -- "レポート" --> Register
@@ -242,6 +246,7 @@ claude plugin update maruda@northraystudio        # 次に plugin
 /maruda:dependency-audit .
 /maruda:dependency-audit . SBOMも出して（CycloneDX）
 /maruda:data-validation db/
+/maruda:spec-interview
 /maruda:spec-doc src/
 /maruda:progress-dashboard
 /maruda:report-to-issues docs/evaluation/myapp.20260406.md

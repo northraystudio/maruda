@@ -22,7 +22,14 @@ in scope.
 - **Interview, no auto-detection.** Do NOT infer languages from `go.mod`,
   `package.json`, etc., even when they exist. This setup targets
   pre-development projects where detection misleads. File existence is
-  used only for overwrite/merge prompts.
+  used only for overwrite/merge prompts, and to offer `docs/SPEC.md` as
+  the requirements document (Phase 0).
+- **A requirements document is a statement, not a detection.** The
+  project's own requirements (`docs/SPEC.md`, written with
+  `/maruda:spec-interview`, or a file the user names) records what the user
+  decided. Proposing answers from it is not the auto-detection above — but
+  every proposal is still confirmed, and anything it leaves open is asked.
+  Setup works exactly as before when there is no such document.
 - **Never overwrite** existing CLAUDE.md / settings / hooks without
   explicit per-file approval. Prefer merge (append missing sections).
 - Hooks enforce hard rules; CLAUDE.md holds soft guidance. Keep
@@ -63,6 +70,36 @@ aborts the turn with "Invalid tool parameters":
    `.claude/rules/maruda-cycle.md`, `.claude/skills/`.
 3. Tell the user: existing files will each get an overwrite/merge/skip
    question in Phase 3.
+4. **Ask for the requirements document** — options: "`docs/SPEC.md`
+   (Recommended)" when it exists, else "None yet — write it first with
+   `/maruda:spec-interview` (Recommended)"; plus "Continue without one"
+   (another path via Other). "Exists" means the name matches exactly,
+   case included (`git ls-files docs/` or `ls docs/`): on a
+   case-insensitive file system a plain existence test also finds the
+   lowercase `spec.md` that `spec-doc` wrote into `docs/` before 0.10.0.
+   - A path → read it. If it starts with `# Specification:` followed by a
+     `> Last Updated: … | Scope: …` line, it is `spec-doc`'s code-derived
+     output, not requirements. Say so, suggest running `/maruda:spec-doc`
+     first to rename it to `docs/SPEC_FROM_CODE.md`, and ask again
+     **without** offering that file — offer "None yet — write it first"
+     instead. Otherwise it is the **spec** for the rest of the interview.
+   - "Write it first" → stop here and suggest `/maruda:spec-interview`;
+     setup is run again afterwards. Do not start it yourself.
+   - "Continue without one" → no spec; every phase asks as usual.
+
+### With a spec — confirm instead of ask
+
+When Phase 0 gave a spec, each question below that the spec answers
+(languages and technology from its technology / development environment
+sections, the name, branches and commands when it states them) is turned
+into a confirmation: show what the spec says and the proposed answer
+("仕様の記述: … → 案: …"), grouped per phase, and let the user accept or
+change each one. Ask as usual anything the spec does not state, and
+anything it lists under its open decisions (未決定事項). If the primary
+language is open, ask for it; if the user cannot decide yet, offer the
+`--minimal` install (hooks, settings and rules only — **no CLAUDE.md**, so
+no Project section either) and say that `/maruda:setup` can be run again
+once it is decided; the Project section is written then.
 
 ### Phase 1 — Project skeleton (required)
 
@@ -159,7 +196,9 @@ confirm of the defaults is enough. Propose these defaults:
 ### Phase 4 — Confirm, then apply
 
 Show a summary of every answer and every file that will be created or
-modified. Wait for explicit approval. On approval, apply as follows.
+modified. With a spec, the summary includes the exact text of the
+CLAUDE.md `## Project` section (step 4 below), so it is approved with the
+rest. Wait for explicit approval. On approval, apply as follows.
 
 **Preferred path — run the installer, then refine:**
 
@@ -212,6 +251,17 @@ modified. Wait for explicit approval. On approval, apply as follows.
      installer would have created it (delete nothing; just don't add).
 3. Adjust generated CLAUDE.md commands to any non-default answers from
    Phase 2 (e.g. a custom test script name).
+4. **With a spec, add a `## Project` section** to CLAUDE.md, right under
+   the title: two or three lines on what the project is for, taken from
+   the spec's purpose and background, and the spec's path ("Requirements:
+   `docs/SPEC.md` — read it before planning"). Never copy the spec's body
+   into CLAUDE.md: it stays short, and the spec stays the one place the
+   requirements live. Write exactly the text approved in the summary.
+   When CLAUDE.md was kept and the user chose merge, add the section the
+   same way; when they chose skip, or `--minimal` wrote no CLAUDE.md, do
+   not. If CLAUDE.md already has a `## Project` section (setup run again),
+   do not add a second one: show the difference and change it only if the
+   user approves.
 
 **Fallback (no network, no local copy):** report that the harness
 templates are unavailable and stop after writing only what can be
@@ -226,6 +276,7 @@ Print a final checklist:
 [maruda harness]
   skills:     OK (N) / MISSING
   CLAUDE.md:  CREATED / MERGED / SKIPPED
+  spec:       <path> (Project section added) / none
   hooks:      OK (selected scripts, executable)
   settings:   OK / MERGED / needs manual merge
   rules:      OK / skipped

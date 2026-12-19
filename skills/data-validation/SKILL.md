@@ -71,7 +71,7 @@ data is *supposed* to look like, from — in order of authority:
    enum types, `CHECK` constraints)
 2. Type definitions and validation code (struct tags, zod/pydantic schemas, DTOs)
 3. Existing assertions in the test suite
-4. `docs/spec.md` if `spec-doc` has been run
+4. `docs/SPEC_FROM_CODE.md` if `spec-doc` has been run
 
 Record which contract each check came from. A check with no contract behind it is a **WARN**
 at most — it cannot be a **FAIL**.

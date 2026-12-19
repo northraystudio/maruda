@@ -604,6 +604,56 @@ check "unattended: planner header leads with marker + CONTRACT" "grep -A1 -xF '<
 check "unattended: resolver header leads with marker + CONTRACT" "grep -A1 -F '<!-- gh-issue-resolver:unattended-result -->' '$RS_SKILL' | grep -q '^ *CONTRACT: 1\$'"
 check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -qx 'CONTRACT: 1' && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -qx 'HEAD: <full sha of HEAD>'"
 
+# ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──
+# docs/SPEC.md is the requirements (spec-interview). On a case-insensitive file system it is the
+# same file as docs/spec.md, so the code-derived spec must not use that name anywhere.
+SD_SKILL="$ROOT/skills/spec-doc/SKILL.md"
+check "spec-doc: whole-project output is SPEC_FROM_CODE.md" "grep -qF '| Full codebase | \`docs/SPEC_FROM_CODE.md\` |' '$SD_SKILL'"
+check "spec-doc: module output is SPEC_FROM_CODE.<module>.md" "grep -qF '| Single module | \`docs/SPEC_FROM_CODE.<module>.md\` |' '$SD_SKILL'"
+check "spec-doc: no docs/spec.md as an output or a reference elsewhere" "! grep -rnE 'docs/spec\.(md|<module>)' '$ROOT/skills' '$ROOT/harness/templates' '$ROOT/harness/scripts' '$ROOT/docs/cycle.md' '$ROOT/README.md' '$ROOT/README.ja.md' | grep -v '^$SD_SKILL:'"
+# Inside spec-doc the old name may appear only where the rename is explained: the paragraph
+# under the output table and the 1.1a migration section.
+check "spec-doc: old name only in the rename explanation" "! sed -e '/^The name says where the content came from/,/^### 1.2 /d' '$SD_SKILL' | grep -qE 'docs/spec\.(md|<module>)'"
+check "spec-doc: no output table row names docs/spec.*" "! grep -qE '^\\|.*docs/spec\\.(md|<module>)' '$SD_SKILL'"
+check "spec-doc: old output is renamed only after approval" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'wait for approval'"
+check "spec-doc: old output is recognised by its content, not by existence" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF '# Specification:' && sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'case included'"
+
+# ── 8f. spec-interview writes the requirements (#113) ──
+# docs/SPEC.md is the project's intent, written with people and only after approval; a
+# code-derived spec (spec-doc) is never taken for it.
+SI_SKILL="$ROOT/skills/spec-interview/SKILL.md"
+check "spec-interview: frontmatter name matches the directory" "sed -n '2p' '$SI_SKILL' | grep -qx 'name: spec-interview'"
+for h in '背景・課題' '目的' '実現したいこと' '実現方法' '誰に何の価値を提供するのか' '主な提供機能' 'スコープ' '完了条件' '利用技術' '開発環境' '制約' '留意点' '未決定事項'; do
+  check "spec-interview: section $h" "grep -qE '^\\| [0-9]+ \\| $h ' '$SI_SKILL'"
+done
+check "spec-interview: 13 sections, numbered in order" "[[ \"\$(grep -oE '^\\| [0-9]+ \\| ' '$SI_SKILL' | grep -oE '[0-9]+' | paste -sd' ' -)\" == '1 2 3 4 5 6 7 8 9 10 11 12 13' ]] && grep -qE '^\\| 7 \\| スコープ ' '$SI_SKILL' && grep -qE '^\\| 8 \\| 完了条件 ' '$SI_SKILL'"
+check "spec-interview: scope names the stage and what is not built" "grep -qF 'PoC, prototype, MVP or a release for customers' '$SI_SKILL' && grep -qF 'does **not** build' '$SI_SKILL'"
+check "spec-interview: default target is docs/SPEC.md" "grep -qF 'else \`docs/SPEC.md\`' '$SI_SKILL'"
+check "spec-interview: writes nothing before approval" "grep -qF 'Write nothing before the user approves.' '$SI_SKILL'"
+check "spec-interview: stops on spec-doc output" "grep -qF '**Stop if it is code-derived output of \`spec-doc\`**' '$SI_SKILL' && grep -qF '# Specification:' '$SI_SKILL'"
+check "spec-interview: asks only about the gaps" "grep -qF 'Ask about **thin, missing and contradictory** sections only' '$SI_SKILL'"
+for f in README.md README.ja.md docs/cycle.md; do
+  check "spec-interview: registered in $f" "grep -qF 'spec-interview' '$ROOT/$f'"
+done
+check "spec-interview: in the README usage list" "grep -qx '/maruda:spec-interview' '$ROOT/README.md' && grep -qx '/maruda:spec-interview' '$ROOT/README.ja.md'"
+
+# ── 8g. setup reads the requirements and confirms (#114) ──
+# A requirements document is the user's own statement: setup proposes from it but still
+# confirms, still asks what it leaves open, and never copies it into CLAUDE.md.
+SU_SKILL="$ROOT/skills/setup/SKILL.md"
+check "setup: asks for the requirements document in Phase 0" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF 'Ask for the requirements document'"
+check "setup: offers spec-interview when there is none" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '/maruda:spec-interview'"
+check "setup: a spec is a statement, not auto-detection" "grep -qF 'A requirements document is a statement, not a detection.' '$SU_SKILL'"
+check "setup: proposals from the spec are confirmed" "grep -qF 'every proposal is still confirmed' '$SU_SKILL'"
+check "setup: open decisions are still asked" "grep -qF 'anything it lists under its open decisions' '$SU_SKILL'"
+check "setup: spec-doc output is not a spec" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '# Specification:'"
+check "setup: CLAUDE.md gets a Project section with the spec path" "grep -qF 'add a \`## Project\` section' '$SU_SKILL'"
+check "setup: the spec body is never copied into CLAUDE.md" "grep -qF \"Never copy the spec's body\" '$SU_SKILL'"
+check "setup: the Project section text is approved in the summary" "sed -n '/^### Phase 4/,/^\*\*Preferred path/p' '$SU_SKILL' | grep -qF 'exact text of the'"
+check "setup: no second Project section on a re-run" "grep -qF 'do not add a second one' '$SU_SKILL'"
+check "setup: spec-doc output is not offered again" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '**without** offering that file'"
+check "setup: --minimal is described as writing no CLAUDE.md" "grep -qF -- '--minimal\` install (hooks, settings and rules only — **no CLAUDE.md**' '$SU_SKILL'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

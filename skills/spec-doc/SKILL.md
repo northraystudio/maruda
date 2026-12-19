@@ -1,9 +1,9 @@
 ---
 name: spec-doc
 description: >
-  Generate or sync a "Living Specification" (docs/spec.md) from source code to eliminate
+  Generate or sync a "Living Specification" (docs/SPEC_FROM_CODE.md) from source code to eliminate
   doc-code drift. Use when creating, updating, or reviewing architecture documentation for
-  a directory or module. Triggers on requests like "generate spec", "create spec.md",
+  a directory or module. Triggers on requests like "generate spec", "create SPEC_FROM_CODE.md",
   "sync documentation", "update architecture docs", "/maruda:spec-doc", or when asked to document
   a codebase directory.
 ---
@@ -24,9 +24,30 @@ Determine the target scope from the user's request:
 
 | Signal | Scope | Output file |
 |--------|-------|-------------|
-| "document this directory" / path given | Single module | `docs/spec.<module>.md` |
-| "document the whole project" / root path | Full codebase | `docs/spec.md` |
+| "document this directory" / path given | Single module | `docs/SPEC_FROM_CODE.<module>.md` |
+| "document the whole project" / root path | Full codebase | `docs/SPEC_FROM_CODE.md` |
 | "update the spec" / existing spec found | Sync mode | overwrite existing file |
+
+The name says where the content came from. `docs/SPEC.md` is the project's requirements —
+what it is *meant* to be, written by people with `spec-interview` — and this skill never
+writes it. On a case-insensitive file system (the macOS default) `docs/spec.md` and
+`docs/SPEC.md` are the **same file**, which is why the output is not called `spec.md`.
+
+### 1.1a Output written by an older version
+
+Versions before 0.10.0 wrote `docs/spec.md` and `docs/spec.<module>.md`. Before writing,
+look for those names and treat one as this skill's old output only when **both** hold:
+
+1. The name matches exactly, case included — check with `git ls-files docs/` or
+   `ls docs/`, never with a plain existence test (`[ -f docs/spec.md ]` is true for
+   `docs/SPEC.md` on a case-insensitive file system).
+2. It starts the way this skill's output does: a `# Specification:` title followed by a
+   `> Last Updated: … | Scope: …` line.
+
+When both hold, propose renaming it (`git mv docs/spec.md docs/SPEC_FROM_CODE.md`, the same
+for each module file) and wait for approval — then sync the renamed file. Without approval,
+leave it and write nothing. A file that fails either test is not this skill's: never move,
+overwrite or delete it.
 
 ### 1.2 Code Scan Strategy
 
@@ -43,7 +64,7 @@ Execute scans in this order to build understanding bottom-up:
 
 ### 1.3 Gap Analysis (Sync Mode Only)
 
-When `docs/spec.md` already exists:
+When `docs/SPEC_FROM_CODE.md` (or the module file) already exists:
 
 - Identify sections that contradict the current code (mark as **STALE**)
 - Identify undocumented modules/functions (mark as **MISSING**)
