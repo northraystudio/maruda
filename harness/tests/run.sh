@@ -626,7 +626,7 @@ check "spec-interview: frontmatter name matches the directory" "sed -n '2p' '$SI
 for h in '背景・課題' '目的' '実現したいこと' '実現方法' '誰に何の価値を提供するのか' '主な提供機能' 'スコープ' '完了条件' '利用技術' '開発環境' '制約' '留意点' '未決定事項'; do
   check "spec-interview: section $h" "grep -qE '^\\| [0-9]+ \\| $h ' '$SI_SKILL'"
 done
-check "spec-interview: 13 sections, numbered in order" "[[ \$(grep -cE '^\\| [0-9]+ \\| ' '$SI_SKILL') -eq 13 ]] && grep -qE '^\\| 7 \\| スコープ ' '$SI_SKILL' && grep -qE '^\\| 8 \\| 完了条件 ' '$SI_SKILL'"
+check "spec-interview: 13 sections, numbered in order" "[[ \"\$(grep -oE '^\\| [0-9]+ \\| ' '$SI_SKILL' | grep -oE '[0-9]+' | paste -sd' ' -)\" == '1 2 3 4 5 6 7 8 9 10 11 12 13' ]] && grep -qE '^\\| 7 \\| スコープ ' '$SI_SKILL' && grep -qE '^\\| 8 \\| 完了条件 ' '$SI_SKILL'"
 check "spec-interview: scope names the stage and what is not built" "grep -qF 'PoC, prototype, MVP or a release for customers' '$SI_SKILL' && grep -qF 'does **not** build' '$SI_SKILL'"
 check "spec-interview: default target is docs/SPEC.md" "grep -qF 'else \`docs/SPEC.md\`' '$SI_SKILL'"
 check "spec-interview: writes nothing before approval" "grep -qF 'Write nothing before the user approves.' '$SI_SKILL'"
