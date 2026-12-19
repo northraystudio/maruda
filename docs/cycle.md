@@ -101,26 +101,6 @@ and never write to an Issue. That is how they behave, not a sandbox: the caller 
 credentials, network and write access. The contract is written out in each skill's
 `SKILL.md`.
 
-## Unattended: Auto-Factory (opt-in)
-
-> **Deprecated.** Auto-Factory will be removed in a later release
-> ([adr/0009](adr/0009-deprecate-auto-factory.md)). Unattended runs move to
-> maruda-office (coming soon), a separate product. Existing installs keep working until
-> the removal; `setup` no longer offers it.
-
-Where a project installed it (`setup.sh --auto-factory`), the Plan and Resolve steps
-can run without a person for one Issue at a time: a write-access user labels a small
-`bug` / `chore` / `docs` / `test` Issue `auto`. The workflow freezes the Issue as it was
-when labelled, runs `gh-issue-planner --auto` and — only if it answers `eligible` —
-`gh-issue-resolver --auto` with a read-only token; then jobs with no agent in them check
-the real diff, run the tests, make one commit and open the PR. Anything that stops the
-run is reported on the Issue and the label is removed; re-labelling retries.
-
-The plan approval is the only step skipped. An Issue that falls into *Changes a human
-must read*, leaves a question open or exceeds the limits is not eligible, and goes back
-to the ordinary cycle. `gh-issue-drafter` and `report-to-issues` offer the label at
-filing time, and refuse it for those Issues. See `docs/adr/0008`.
-
 ## What each skill does
 
 ### Diagnose

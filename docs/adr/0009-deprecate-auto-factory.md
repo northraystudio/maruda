@@ -55,3 +55,15 @@ search (private repositories elsewhere) cannot be ruled out.
   The copied workflow loads the maruda plugin at a pinned tag, so it keeps running the
   version it was installed with; it does not break when maruda removes the feature.
 - 0008 remains the record of the design and of what was measured; it is not rewritten.
+
+## Removal (#107, 0.9.0)
+
+- Removed in 0.9.0: the workflow and guard templates, `setup.sh --auto-factory` (it now
+  fails with an error naming this ADR), their tests, the `--auto` mode of
+  `gh-issue-planner` and `gh-issue-resolver`, and the `auto` label offer in
+  `gh-issue-drafter` and `report-to-issues`. `--unattended` (0.8.0) is the
+  non-interactive mode that remains.
+- The last release that contains the guard and its tests is `maruda--v0.8.1`; maruda-office
+  takes them from there.
+- A project that installed Auto-Factory removes `.github/workflows/maruda-auto.yml` and
+  `.github/scripts/maruda-auto-guard.sh` by hand when it no longer wants them.
