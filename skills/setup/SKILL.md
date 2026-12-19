@@ -283,7 +283,7 @@ Print a final checklist:
   CI:         OK / skipped
   flow:       integration branch: <branch> | default: <individual|batch|stack>
   protection: configured / NOT CONFIGURED / applied
-  pr-agent:   disabled / written (OPENAI_KEY secret required)
+  pr-agent:   disabled / written (OPENAI_KEY secret required); label ai:pr-review: created / exists / not created (reason + command)
   next:       restart Claude Code to load hooks, then try /maruda:software-evaluation .
 ```
 
@@ -304,6 +304,9 @@ Two follow-ups matter for the gates to actually gate:
   fails on every PR until the `OPENAI_KEY` repository secret exists. Report
   it as an explicit remaining step; it is advisory and must never be added
   to required status checks.
+- **PR Agent label.** If the `pr-agent:` line says the label `ai:pr-review`
+  was not created, report it as a remaining step with the command it gives:
+  without the label, adding it to a PR silently does nothing.
 
 Remind the user that hooks load at session start — a restart (or new
 session) is needed before the guard/format hooks take effect.

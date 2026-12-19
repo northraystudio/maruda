@@ -798,6 +798,35 @@ if [[ "$PR_AGENT" == "1" ]]; then
   ST_PRAGENT="written=$pa_written kept=$pa_kept proposed=$pa_proposed (pr-agent.yml, .pr_agent.toml) — OPENAI_KEY secret REQUIRED; advisory, never a required check"
 fi
 
+# ── PR Agent label (ai:pr-review) ────────────
+# Without the label the labeled job silently never runs, so --pr-agent creates it when gh
+# can reach the repository — same resolution as --protect. Additive only: an existing
+# label is left exactly as it is (no --force), and nothing is written without --pr-agent.
+PRLABEL_NAME="ai:pr-review"
+PRLABEL_CMD="gh label create '$PRLABEL_NAME' --color 5319e7 --description 'Run PR Agent /review once (review only, no describe)'"
+PRLABEL_OK=0
+ST_PRLABEL=""
+if [[ "$PR_AGENT" == "1" ]]; then
+  if ! command -v gh >/dev/null 2>&1; then
+    ST_PRLABEL="not created (gh CLI not found) — create it: $PRLABEL_CMD"
+  elif ! git -C "$TARGET" remote get-url origin >/dev/null 2>&1; then
+    ST_PRLABEL="not created (no git remote yet) — create it after the first push: $PRLABEL_CMD"
+  else
+    label_slug="$(cd "$TARGET" && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
+    if [[ -z "$label_slug" ]]; then
+      ST_PRLABEL="not created (gh cannot resolve the repository — check gh auth status) — create it: $PRLABEL_CMD"
+    elif (cd "$TARGET" && gh api "repos/$label_slug/labels/ai%3Apr-review" >/dev/null 2>&1); then
+      ST_PRLABEL="exists"; PRLABEL_OK=1
+    elif (cd "$TARGET" && gh label create "$PRLABEL_NAME" --repo "$label_slug" --color 5319e7 \
+            --description "Run PR Agent /review once (review only, no describe)" >/dev/null 2>&1); then
+      ST_PRLABEL="created"; PRLABEL_OK=1
+    else
+      ST_PRLABEL="FAILED (needs write access to $label_slug) — create it: $PRLABEL_CMD"
+    fi
+  fi
+  ST_PRAGENT="$ST_PRAGENT; label $PRLABEL_NAME: $ST_PRLABEL"
+fi
+
 # ── .env guard ───────────────────────────────
 if [[ "$NO_ENV_GUARD" == "1" ]]; then
   ST_ENV="skipped (--no-env-guard)"
@@ -847,7 +876,11 @@ fi
 pr_agent_checklist_items() {
   echo "- [ ] PR Agent: add the repository secret \`OPENAI_KEY\` (Settings → Secrets and variables → Actions) — until set, the \`PR Agent\` workflow fails on every PR (advisory only, never a required check)"
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
-  echo "- [ ] PR Agent: create the label \`ai:pr-review\` — adding it to a PR runs \`/review\` once (no describe), on any branch; PRs from \`office/\` branches are never reviewed automatically"
+  if [[ "$PRLABEL_OK" == "1" ]]; then
+    echo "- [x] PR Agent: the label \`ai:pr-review\` is in the repository ($ST_PRLABEL) — adding it to a PR runs \`/review\` once (no describe), on any branch; PRs from \`office/\` branches are never reviewed automatically"
+  else
+    echo "- [ ] PR Agent: create the label \`ai:pr-review\` ($ST_PRLABEL) — adding it to a PR runs \`/review\` once (no describe), on any branch; PRs from \`office/\` branches are never reviewed automatically"
+  fi
 }
 ST_CHECKLIST="skipped (no CI or PR Agent generated)"
 if [[ "$CI_GENERATED" == "1" || "$PR_AGENT" == "1" ]]; then

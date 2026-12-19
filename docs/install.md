@@ -97,10 +97,13 @@ With `--pr-agent`:
   its ⚡ row says whether there are findings — "No major issues detected", or
   a count. The findings themselves are the github-actions[bot] comments on the
   diff lines under **Files changed**
-- **Review on demand with a label.** Adding the label `ai:pr-review` (create it
-  once in the repository) runs `/review` on that PR — review only, never
+- **Review on demand with a label.** Adding the label `ai:pr-review` runs
+  `/review` on that PR — review only, never
   describe — on any branch. The label stays on the PR; to run it again, remove
-  and re-add it, or comment `/review`.
+  and re-add it, or comment `/review`. `--pr-agent` creates the label when `gh`
+  can reach the repository (an existing label is left as it is); otherwise the
+  `pr-agent:` line and the checklist say why and give the `gh label create`
+  command to run once.
 - **With maruda-office (coming soon).** PRs from branches starting with
   `office/` are never reviewed automatically: maruda-office writes those PR
   bodies itself (its decisions, review and verification record), and
