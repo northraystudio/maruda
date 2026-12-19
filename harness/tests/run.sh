@@ -615,6 +615,23 @@ check "spec-doc: no output table row names docs/spec.*" "! grep -qE '^\\|.*docs/
 check "spec-doc: old output is renamed only after approval" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'wait for approval'"
 check "spec-doc: old output is recognised by its content, not by existence" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF '# Specification:' && sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'case included'"
 
+# ── 8f. spec-interview writes the requirements (#113) ──
+# docs/SPEC.md is the project's intent, written with people and only after approval; a
+# code-derived spec (spec-doc) is never taken for it.
+SI_SKILL="$ROOT/skills/spec-interview/SKILL.md"
+check "spec-interview: frontmatter name matches the directory" "sed -n '2p' '$SI_SKILL' | grep -qx 'name: spec-interview'"
+for h in '背景・課題' '目的' '実現したいこと' '実現方法' '誰に何の価値を提供するのか' '主な提供機能' '利用技術' '開発環境' '制約' '留意点' '未決定事項'; do
+  check "spec-interview: section $h" "grep -qE '^\\| [0-9]+ \\| $h ' '$SI_SKILL'"
+done
+check "spec-interview: default target is docs/SPEC.md" "grep -qF 'else \`docs/SPEC.md\`' '$SI_SKILL'"
+check "spec-interview: writes nothing before approval" "grep -qF 'Write nothing before the user approves.' '$SI_SKILL'"
+check "spec-interview: stops on spec-doc output" "grep -qF '**Stop if it is code-derived output of \`spec-doc\`**' '$SI_SKILL' && grep -qF '# Specification:' '$SI_SKILL'"
+check "spec-interview: asks only about the gaps" "grep -qF 'Ask about **thin, missing and contradictory** sections only' '$SI_SKILL'"
+for f in README.md README.ja.md docs/cycle.md; do
+  check "spec-interview: registered in $f" "grep -qF 'spec-interview' '$ROOT/$f'"
+done
+check "spec-interview: in the README usage list" "grep -qx '/maruda:spec-interview' '$ROOT/README.md' && grep -qx '/maruda:spec-interview' '$ROOT/README.ja.md'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

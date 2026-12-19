@@ -14,6 +14,7 @@ every skill emits.
 
 | Step | Skill | What happens |
 | --- | --- | --- |
+| **Specify** | `spec-interview` | Before the cycle: write the project's requirements (`docs/SPEC.md`) with the user — only the missing, thin or contradictory sections are asked; written after approval. `setup` reads it and turns its questions into confirmations |
 | **Diagnose** | `software-evaluation`, `vulnerability-scan`, `dependency-audit`, `data-validation` | Evaluate code quality, security, dependency vulnerabilities, and data correctness. The first three produce reports + JSON summaries; `data-validation` is session-output only by design |
 | **Visualize** | `progress-dashboard` | Generate an interactive HTML dashboard from JSON summaries to track improvement trends |
 | **Triage DAST** | `sakuda-triage` | Pull [sakuda](https://github.com/northraystudio/sakuda) findings through its MCP, follow each into the source, and decide confirmed / false-positive / accepted with `file:line`. The report uses the security-audit format, so `report-to-issues` files the confirmed ones; verdicts go back to sakuda after approval |
@@ -26,8 +27,10 @@ every skill emits.
 | **Batch run** | `gh-batch-runner` | Only when several Issues ship together: collect them as sub-issues of an Epic, implement in dependency order on `epic/<n>-<slug>`, verify the branch as a whole, open one PR into the integration branch |
 | **Verify** | `gh-issue-resolver` (Step 8) | Re-run the triggered diagnoses on the diff, attribute each finding, **autonomously fix the regressions this change caused**, and hand pre-existing findings to `report-to-issues`. Bounded to 3 iterations and the agreed plan's impact scope |
 
-`spec-doc` is independent of this cycle — use it anytime to generate or sync
-living documentation. `setup` is also independent: it installs the harness
+`spec-interview` and `spec-doc` are independent of this cycle — `spec-interview`
+writes the project's requirements (`docs/SPEC.md`) before or alongside it, and
+`spec-doc` generates or syncs living documentation from the code
+(`docs/SPEC_FROM_CODE.md`). `setup` is also independent: it installs the harness
 that makes this cycle the default path in a new project.
 
 Skills hand off to each other through HTML-comment markers embedded in Issue
@@ -213,6 +216,14 @@ credentials, network and write access. The contract is written out in each skill
 
 ### Documentation and setup
 
+- `spec-interview` — Writes the project's requirements document (`docs/SPEC.md`
+  by default, or a file the user names) through a short interview: background
+  and problem, purpose, what it should achieve, how, who gets what value, main
+  features, technology, development environment, constraints, cautions, and
+  open decisions. Given an existing file it asks only about what is missing,
+  thin or contradictory, and writes nothing before the draft is approved. It
+  never fills a section from the code, and stops on a `spec-doc` output. See
+  `docs/adr/0010`.
 - `spec-doc` — Generates a machine-readable "Living Specification"
   (`docs/SPEC_FROM_CODE.md`) from source code. Covers architecture, interfaces, data
   models, state transitions, and development constraints. Syncs with existing
@@ -231,6 +242,7 @@ credentials, network and write access. The contract is written out in each skill
 Describe the task and the matching skill is applied:
 
 ```
+"Write the spec" / "SPEC.mdを作って" / "企画を詰めたい"            → spec-interview
 "Generate a spec for src/api/"                                → spec-doc
 "Review the code quality of src/backend/"                     → software-evaluation
 "Scan src/ for security vulnerabilities"                      → vulnerability-scan

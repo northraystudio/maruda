@@ -71,7 +71,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## What you get
 
-Fifteen skills. The diagnostic and review ones are read-only — they produce evidence and
+Sixteen skills. The diagnostic and review ones are read-only — they produce evidence and
 never edit code or data.
 
 | Skill | What it does |
@@ -80,7 +80,8 @@ never edit code or data.
 | [vulnerability-scan](skills/vulnerability-scan/SKILL.md) | OWASP-based security audit with Semgrep; severity-rated findings with remediation |
 | [dependency-audit](skills/dependency-audit/SKILL.md) | Known vulnerabilities in lockfiles and named container images with a pinned Trivy; states what was scanned and marks what could not be as "not run", never as zero |
 | [data-validation](skills/data-validation/SKILL.md) | Checks counts, NULL rates, distribution, uniqueness, referential integrity and formats on your own fixtures or a configured non-production source |
-| [spec-doc](skills/spec-doc/SKILL.md) | Generates or syncs a living specification from source so docs stop drifting |
+| [spec-interview](skills/spec-interview/SKILL.md) | Writes the project's requirements (`docs/SPEC.md`) with you — asks only about what is missing, thin or contradictory, writes after approval |
+| [spec-doc](skills/spec-doc/SKILL.md) | Generates or syncs a living specification from source (`docs/SPEC_FROM_CODE.md`) so docs stop drifting |
 | [progress-dashboard](skills/progress-dashboard/SKILL.md) | HTML dashboard of quality, SAST and dependency-audit trends, one tab each |
 | [report-to-issues](skills/report-to-issues/SKILL.md) | Turns evaluation and audit reports into GitHub Issues, interactively |
 | [sakuda-triage](skills/sakuda-triage/SKILL.md) | Checks [sakuda](https://github.com/northraystudio/sakuda) (DAST) findings against the source via its MCP: confirmed / false-positive / accepted with `file:line`, written back to sakuda after approval |
@@ -110,6 +111,9 @@ graph LR
     Rules["📐 Codify<br/>rule-proposer"]
     Triage["🔎 Triage DAST<br/>sakuda-triage"]
 
+    Spec["📝 Requirements<br/>spec-interview"]
+
+    Spec -- "docs/SPEC.md (project intent)" --> Draft
     Idea["💡 Rough idea<br/>(hand-written)"] -- "Loose 'what I want'" --> Draft
     Diagnose -- "Reports + JSON" --> Visualize
     Diagnose -- "Reports" --> Register
@@ -245,6 +249,7 @@ Describe the task and the matching skill is applied, or call one directly:
 /maruda:dependency-audit .
 /maruda:dependency-audit . and generate an SBOM (CycloneDX)
 /maruda:data-validation db/
+/maruda:spec-interview
 /maruda:spec-doc src/
 /maruda:progress-dashboard
 /maruda:report-to-issues docs/evaluation/myapp.20260406.md
