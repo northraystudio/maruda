@@ -815,13 +815,19 @@ if [[ "$PR_AGENT" == "1" ]]; then
     label_slug="$(cd "$TARGET" && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
     if [[ -z "$label_slug" ]]; then
       ST_PRLABEL="not created (gh cannot resolve the repository — check gh auth status) — create it: $PRLABEL_CMD"
-    elif (cd "$TARGET" && gh api "repos/$label_slug/labels/ai%3Apr-review" >/dev/null 2>&1); then
+    # Only a 404 means "absent": any other failure (403, network, rate limit) is unknown,
+    # and creating on a guess would report a wrong reason for a label that is there.
+    elif label_err="$(cd "$TARGET" && gh api "repos/$label_slug/labels/ai%3Apr-review" 2>&1 >/dev/null)"; then
       ST_PRLABEL="exists"; PRLABEL_OK=1
-    elif (cd "$TARGET" && gh label create "$PRLABEL_NAME" --repo "$label_slug" --color 5319e7 \
-            --description "Run PR Agent /review once (review only, no describe)" >/dev/null 2>&1); then
+    elif [[ "$label_err" != *"HTTP 404"* ]]; then
+      ST_PRLABEL="unknown (cannot read the labels of $label_slug: ${label_err%%$'\n'*}) — if it is missing, create it: $PRLABEL_CMD"
+    elif label_err="$(cd "$TARGET" && gh label create "$PRLABEL_NAME" --repo "$label_slug" --color 5319e7 \
+            --description "Run PR Agent /review once (review only, no describe)" 2>&1 >/dev/null)"; then
       ST_PRLABEL="created"; PRLABEL_OK=1
+    elif [[ "$label_err" == *"already exists"* ]]; then
+      ST_PRLABEL="exists"; PRLABEL_OK=1
     else
-      ST_PRLABEL="FAILED (needs write access to $label_slug) — create it: $PRLABEL_CMD"
+      ST_PRLABEL="FAILED (needs write access to $label_slug: ${label_err%%$'\n'*}) — create it: $PRLABEL_CMD"
     fi
   fi
   ST_PRAGENT="$ST_PRAGENT; label $PRLABEL_NAME: $ST_PRLABEL"
