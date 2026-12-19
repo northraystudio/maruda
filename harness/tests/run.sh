@@ -654,6 +654,21 @@ check "setup: no second Project section on a re-run" "grep -qF 'do not add a sec
 check "setup: spec-doc output is not offered again" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '**without** offering that file'"
 check "setup: --minimal is described as writing no CLAUDE.md" "grep -qF -- '--minimal\` install (hooks, settings and rules only — **no CLAUDE.md**' '$SU_SKILL'"
 
+# ── 8h. Work stays in the worktree (#117) ──
+# Several sessions may run in parallel; the main working tree belongs to whoever uses it.
+# The only `git checkout` left restores files (`… -- <file>`); none switches a branch.
+checkouts_without_paths() { tr '\n' ' ' <"$1" | grep -oE 'git checkout [^`|]*' | grep -vF ' -- '; }
+BR_SKILL="$ROOT/skills/gh-batch-runner/SKILL.md"
+RZ_SKILL="$ROOT/skills/gh-issue-resolver/SKILL.md"
+check "worktree: resolver never switches a branch with git checkout" "[[ -z \"\$(checkouts_without_paths '$RZ_SKILL')\" ]]"
+check "worktree: batch-runner never switches a branch with git checkout" "[[ -z \"\$(checkouts_without_paths '$BR_SKILL')\" ]]"
+check "worktree: resolver says the main working tree is never switched" "grep -qF '**The main working tree is never switched:**' '$RZ_SKILL'"
+check "worktree: resolver runs the PR from the worktree" "sed -n '/^### Step 7:/,/^### Step 8:/p' '$RZ_SKILL' | grep -qF 'Run this step from the worktree.'"
+check "worktree: resolver cleanup removes the worktree before the branch" "sed -n '/^### Step 9:/,/^## /p' '$RZ_SKILL' | grep -nE 'git worktree remove|git branch -d' | head -1 | grep -qF 'git worktree remove'"
+check "worktree: batch-runner cleanup removes the worktree before the branch" "sed -n '/^### Step 9:/,/^## /p' '$BR_SKILL' | grep -nE 'git worktree remove|git branch -d' | head -1 | grep -qF 'git worktree remove'"
+check "worktree: never removed with --force" "! sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -E 'git worktree remove[^\`]*(--force|-f )' && grep -qF 'never with \`--force\`' '$RZ_SKILL'"
+check "worktree: base-side diagnoses use a temporary worktree" "grep -qF 'git worktree add --detach ../<branch-name>-base <base-ref>' '$RZ_SKILL'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

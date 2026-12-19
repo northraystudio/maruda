@@ -200,8 +200,10 @@ credentials, network and write access. The contract is written out in each skill
   `<!-- gh-issue-planner:agreed-plan -->`. Several Issues at once produce one
   comment per Issue.
 - `gh-issue-resolver` — Picks up the agreed plan comment, creates a feature
-  branch in a temporary worktree, applies the changes, runs tests, opens a Pull
-  Request, and runs the [verification loop](#the-verification-loop).
+  branch in its own worktree, applies the changes, runs tests, opens a Pull
+  Request, and runs the [verification loop](#the-verification-loop) — all in
+  that worktree, which stays until cleanup. The main working tree is never
+  switched, so several Issues can run in parallel.
 - `gh-pr-reviewer` — Reads a diff (or a PR) against the intent it was written
   for: the agreed plan, the Issue's Done conditions, or the PR description.
   Plan conformance is its own check; bug-hunting is one read in a fresh

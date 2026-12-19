@@ -62,7 +62,7 @@ Branch naming convention:
 - Features: `feat/<id>-<short-description>`
 - Refactors: `refactor/<id>-<short-description>`
 
-All implementation work (Steps 3–4.5) is performed inside the worktree directory `../<branch-name>`. The main working tree stays on its current branch throughout.
+Everything from here to the end of Step 8 — implementation, tests, review, visual verification, the PR, and every verification fix — is done inside the worktree directory `../<branch-name>`. **The main working tree is never switched:** it may belong to someone else, or to another session running in parallel. The worktree stays until cleanup (Step 9).
 
 ### Step 3: Implementation
 
@@ -90,8 +90,9 @@ Apply the changes defined in the agreed plan inside the worktree directory. Foll
 If tests fail, diagnose and fix before proceeding. Do not skip failing tests.
 
 **If the change is data-related** (see the trigger list in Step 8.1), also run
-`data-validation` here — inside the worktree, while the main working tree still holds the
-base branch and attribution is cheapest:
+`data-validation` here — inside the worktree, with `<base-ref>` as the baseline, while
+attribution is cheapest. When the base side has to be read from a checkout, use a temporary
+worktree of it (see *A checkout of the base* in 8.2), never the main working tree:
 
 ```
 /maruda:data-validation <changed-data-scope>   # baseline: <base-ref>
@@ -103,7 +104,7 @@ it outstanding. Step 8 re-runs the check as the final gate.
 ### Step 4.5: Review before the PR
 
 Tests say the change did not break what is measured. They do not say it is the change that
-was agreed, and nobody has read it yet. Before the worktree is torn down, have it reviewed
+was agreed, and nobody has read it yet. Before anything leaves the worktree, have it reviewed
 against the plan.
 
 **Commit first, and run the review inside the worktree.** The reviewer reads
@@ -168,27 +169,20 @@ branch once, against every member's plan, before it opens the PR (its Step 5).
 person who merges knows where to look. Carry `READ: not independent` there too — a review
 that was not read by a fresh context is weaker, and the reader of the PR should know.
 
-### Step 5: Teardown Worktree and Switch to Branch
+### Step 5: Stay in the worktree
 
-After tests pass, remove the worktree and switch the main working tree to the feature branch:
-
-```bash
-# Remove the worktree — the branch and its commits are preserved
-git worktree remove ../<branch-name>
-
-# Switch the main working tree to the feature branch
-git checkout <branch-name>
-```
-
-The main working tree now reflects the implemented changes.
+Do not remove the worktree and do not switch the main working tree to the feature branch.
+Steps 6–8 run in `../<branch-name>`, and the worktree is removed only at cleanup (Step 9).
+Several Issues may be in progress at once, each in its own worktree; the main working tree
+belongs to whoever is using it.
 
 ### Step 6: Visual Verification
 
-Run the application in the normal development environment and verify the fix on screen. Confirm the fix addresses the acceptance criteria in the original issue.
+Run the application from the worktree directory and verify the fix on screen. Confirm the fix addresses the acceptance criteria in the original issue. When other worktrees of the same repository run their application at the same time, ports, local databases and other shared resources can collide — use the project's own way of choosing another port, or say that the check was not done.
 
 ### Step 7: Create a Pull Request
 
-Push the branch first. A PR can only show commits that exist on the remote, and
+Run this step from the worktree. Push the branch first. A PR can only show commits that exist on the remote, and
 `gh pr create` does not reliably push for you when it runs without a terminal:
 
 ```bash
@@ -270,8 +264,18 @@ this Issue:
 /maruda:software-evaluation <changed-path>
 ```
 
-`dependency-audit` has no baseline flag: run it on `<base-ref>` (the main working tree, or a
-temporary worktree of it) and on this branch **back to back in one session**, the second run
+**A checkout of the base.** When a diagnosis must run on `<base-ref>` itself, give it a
+temporary worktree and remove it afterwards — never the main working tree, which may be on
+any branch:
+
+```bash
+git worktree add --detach ../<branch-name>-base <base-ref>
+# … run the diagnosis there …
+git worktree remove ../<branch-name>-base
+```
+
+`dependency-audit` has no baseline flag: run it on `<base-ref>` (a temporary worktree of it,
+as above) and on this branch **back to back in one session**, the second run
 with `--skip-db-update`, so both runs use the same vulnerability database (check that the two
 reports show the same DB `UpdatedAt`). An advisory present in both is `pre-existing`. One only on
 this branch is a `regression` **only if the diff (`git diff <base-ref>...HEAD`) adds or changes
@@ -422,9 +426,14 @@ a suggestion that someone re-run the diagnosis later.
 
 Typical trigger: the PR has been merged and the user is ready to discard the feature branch.
 
+Run it from outside the worktree (e.g. the main working tree), and do not switch any
+working tree's branch:
+
 ```bash
-# Switch back to the default branch
-git checkout main   # or master / trunk as appropriate
+# Remove the worktree first — a branch that is checked out in a worktree cannot be deleted.
+# Without --force this refuses when the worktree has uncommitted or untracked changes:
+# stop and report them, never force it.
+git worktree remove ../<branch-name>
 
 # Delete the local branch (-d guards against unmerged changes)
 git branch -d <branch-name>
@@ -462,7 +471,7 @@ the real diff, runs its own gates, and commits, pushes and opens the Pull Reques
 | 3 Implementation | As planned | The same — inside the plan's 影響範囲, and inside `limits.txt` when given. A `review.md` finding is fixed like an Important review finding, under the same budget and wall; one you judge pre-existing is not fixed, it is listed |
 | 4 Tests | Run them | Run **exactly** the commands in `<in-dir>/commands.txt` (arguments may be appended). **If the tests cannot be run at all, stop with `failed`** |
 | 4.5 Review | Commit, then `gh-pr-reviewer` | **Do not commit.** Run `gh-pr-reviewer` in its ordinary mode on the working tree (it reads uncommitted and untracked work and says so), against `<in-dir>/plan.md` handed over as the intent, **with base `HEAD`** (never the integration or default branch: the caller's checkout may already sit ahead of them) — not with `--unattended`, whose clean-tree rule is for a caller reviewing a commit. A Scope finding is taken back out with `git checkout HEAD -- <file>`, or by deleting the file when it is untracked. Copy its whole report to `<out-dir>/review-result.md`. Fix Important findings under the usual rules. Skipped only when `options.txt` says `skip_review=true` |
-| 5 Teardown, 6 Visual verification | — | Skip. Say in `summary.md` that nobody looked at a screen |
+| 5 Stay in the worktree, 6 Visual verification | — | Skip. Say in `summary.md` that nobody looked at a screen |
 | 7 Pull Request | Push and `gh pr create` | **Neither.** Write `summary.md` |
 | 8 Verify | After the PR | Before handing over, **without the 8.1 diagnoses**: list each one 8.1 would trigger as *not run (left to the caller)*. The tests and the review are not skipped |
 | 8.6 Out-of-scope findings | Offer to file Issues | Never file. List them in `summary.md` |
@@ -560,5 +569,5 @@ the copies drift.
 - Never skip or weaken failing tests; fix the root cause instead
 - **Never relax a constraint, threshold, or assertion to make a check pass** — fix the writer
 - Prefer minimal, upstream fixes over downstream workarounds
-- The worktree is a temporary sandbox — remove it after tests pass and the review is done (Step 5), before visual verification
+- **Work in the worktree, never switch the main working tree.** Implementation, review, visual verification, the PR and every fix happen in `../<branch-name>`; the worktree is removed at cleanup (Step 9), never with `--force`
 - **Never delete the feature branch without explicit user instruction** — cleanup (Step 9) happens only after the user confirms the PR is merged and ready to discard
