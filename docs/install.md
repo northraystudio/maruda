@@ -97,6 +97,28 @@ With `--pr-agent`:
   its ⚡ row says whether there are findings — "No major issues detected", or
   a count. The findings themselves are the github-actions[bot] comments on the
   diff lines under **Files changed**
+- **Review on demand with a label.** Adding the label `ai:pr-review` (create it
+  once in the repository) runs `/review` on that PR — review only, never
+  describe — on any branch. The label stays on the PR; to run it again, remove
+  and re-add it, or comment `/review`.
+- **With maruda-office (coming soon).** PRs from branches starting with
+  `office/` are never reviewed automatically: maruda-office writes those PR
+  bodies itself (its decisions, review and verification record), and
+  `auto_describe` would overwrite them when the PR opens. The label and
+  `/review` still work on them. If your `pr-agent.yml` predates this exclusion,
+  set `auto_describe = false` in `.pr_agent.toml` before using maruda-office,
+  and call `/describe` by hand where you want it.
+- **Using another model provider (e.g. Claude).** Behaviour stays in
+  `.pr_agent.toml`; only the key goes in the workflow. Checked against
+  pr-agent 0.51.0 (`docs/usage-guide/changing_a_model.md` there):
+  1. Add the provider's key as a repository secret, e.g. `ANTHROPIC_KEY`.
+  2. In `.pr_agent.toml`, under `[config]`: `model = "anthropic/<model-id>"`
+     and `fallback_models = []`. If PR-Agent does not know the model's token
+     limit, also set `custom_model_max_tokens`.
+  3. In `pr-agent.yml`, pass the secret to **all three jobs** as
+     `ANTHROPIC__KEY: ${{ secrets.ANTHROPIC_KEY }}` (pr-agent reads it as its
+     `anthropic.key` setting; the double underscore is the section separator).
+     The `OPENAI_KEY` / `OPENAI__KEY` lines can then go.
 
 With `--auto-factory`:
 

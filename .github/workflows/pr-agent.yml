@@ -1,5 +1,7 @@
 # maruda's own copy of harness/templates/github/pr-agent.yml — keep the two in step.
-# Differences: no branches: filter (every base, epic/** included), and the
+# Differences: no branches: filter (every base, epic/** included), no ⚡ step,
+# the auto-review and slash-command jobs still on the v0.43.0 action (the
+# label-review job needs the 0.51.0 image for pr-agent's CLI), and the
 # header below. The review is a cross-model read of changes written with Claude.
 #
 # Merge gate: branch protection requires conversation resolution. PR Agent
@@ -21,15 +23,18 @@ on:
   pull_request:
     # synchronize is kept so pr-agent's push handler (.pr_agent.toml
     # handle_push_trigger / push_commands) can run on new commits.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # labeled starts the label-review job only (ai:pr-review).
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   issue_comment:
     types: [created]
 
 # Auto-review runs supersede each other per PR; slash commands never cancel an
 # in-flight review (or each other), so each event path gets its own group.
+# A label event gets a group of its own per label name and cancels nothing:
+# adding any label to a PR must not cancel its in-flight auto review.
 concurrency:
-  group: pr-agent-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pr-agent-${{ github.event_name }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 # Least privilege: pr-agent reads the diff via the API (no checkout) and posts
 # comments / labels. contents:write is not needed.
@@ -46,8 +51,14 @@ jobs:
     # Same-repo, non-draft PRs only. Under pull_request a fork PR never sees
     # secrets anyway; a collaborator can still review one explicitly with a
     # slash command (the job below) — pr-agent never checks out fork code.
+    # Not on label events (the label-review job owns those), and not on PRs
+    # from office/ branches: maruda-office writes those PR bodies itself, and
+    # auto_describe would overwrite them. /review and the ai:pr-review label
+    # still work there.
     if: >-
       github.event_name == 'pull_request' &&
+      github.event.action != 'labeled' &&
+      !startsWith(github.event.pull_request.head.ref, 'office/') &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -75,3 +86,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
+
+  label-review:
+    name: PR Agent (label review)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Adding the ai:pr-review label runs /review once — on any branch, office/
+    # included — with the same same-repo, non-draft guards as the auto review.
+    # It runs pr-agent's CLI with the review command alone, so nothing here
+    # can run describe, whatever .pr_agent.toml says. To run it again, remove
+    # and re-add the label, or comment /review. The CLI reads its credentials
+    # as GITHUB__USER_TOKEN / OPENAI__KEY, not the action's OPENAI_KEY.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'ai:pr-review' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Run PR Agent
+        # 0.51.0 — tag for the reader, digest for the runner (as in the template).
+        uses: docker://pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
+        with:
+          entrypoint: python
+          args: -m pr_agent.cli --pr_url=${{ github.event.pull_request.html_url }} review
+        env:
+          GITHUB__USER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI__KEY: ${{ secrets.OPENAI_KEY }}

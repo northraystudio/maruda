@@ -1020,6 +1020,7 @@ fi
 pr_agent_checklist_items() {
   echo "- [ ] PR Agent: add the repository secret \`OPENAI_KEY\` (Settings → Secrets and variables → Actions) — until set, the \`PR Agent\` workflow fails on every PR (advisory only, never a required check)"
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
+  echo "- [ ] PR Agent: create the label \`ai:pr-review\` — adding it to a PR runs \`/review\` once (no describe), on any branch; PRs from \`office/\` branches are never reviewed automatically"
 }
 auto_factory_checklist_items() {
   echo "- [ ] Auto-Factory is **deprecated** (\`docs/adr/0009\` in maruda) and will be removed in a later release — for unattended runs, move to maruda-office (coming soon)"

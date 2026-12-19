@@ -408,15 +408,15 @@ check "pr-agent: CI count unchanged"          "grep -q 'written=$CI_FILES kept=0
 # The action's own Dockerfile pulls a rolling image tag, so only an image
 # digest pins the pr-agent version; both jobs must run the same one.
 PA_USES_RE='uses: docker://pragent/pr-agent:[0-9]+[.][0-9]+[.][0-9]+-github_action@sha256:[0-9a-f]{64}$'
-check "pr-agent: image pinned by digest"       "[[ \$(grep -cE '$PA_USES_RE' '$PAW') -eq 2 && \$(grep -c 'uses: ' '$PAW') -eq 2 ]]"
-check "pr-agent: both jobs, same image"        "[[ \$(grep -oE '$PA_USES_RE' '$PAW' | sort -u | wc -l) -eq 1 ]]"
+check "pr-agent: image pinned by digest"       "[[ \$(grep -cE '$PA_USES_RE' '$PAW') -eq 3 && \$(grep -c 'uses: ' '$PAW') -eq 3 ]]"
+check "pr-agent: every job, same image"        "[[ \$(grep -oE '$PA_USES_RE' '$PAW' | sort -u | wc -l) -eq 1 ]]"
 check "pr-agent: no qodo-ai action ref"        "! grep -q 'uses: qodo-ai/pr-agent' '$PAW'"
 check "pr-agent: new Guide per run"            "grep -qx 'persistent_comment = false' '$PA/.pr_agent.toml' && grep -qx '\\[pr_reviewer\\]' '$PA/.pr_agent.toml'"
 check "pr-agent: no keys 0.51 ignores"         "! grep -Eq '^(auto_improve|persistent_comment = true)' '$PA/.pr_agent.toml' && ! grep -qx '\\[pr_code_suggestions\\]' '$PA/.pr_agent.toml'"
-check "pr-agent: ⚡ step in both jobs"          "[[ \$(grep -c 'name: Keep the ⚡ row in the Reviewer Guide' '$PAW') -eq 2 && \$(grep -c 'id: started' '$PAW') -eq 2 ]]"
-check "pr-agent: ⚡ step is advisory"           "[[ \$(grep -c 'continue-on-error: true' '$PAW') -eq 2 ]] && grep -q 'if: \${{ !cancelled() }}' '$PAW'"
+check "pr-agent: ⚡ step in every job"          "[[ \$(grep -c 'name: Keep the ⚡ row in the Reviewer Guide' '$PAW') -eq 3 && \$(grep -c 'id: started' '$PAW') -eq 3 ]]"
+check "pr-agent: ⚡ step is advisory"           "[[ \$(grep -c 'continue-on-error: true' '$PAW') -eq 3 ]] && grep -q 'if: \${{ !cancelled() }}' '$PAW'"
 check "pr-agent: ⚡ step edits only its run"    "grep -q 'created_at >= \$since' '$PAW' && grep -q 'maruda:pr-agent-findings' '$PAW'"
-check "pr-agent: ⚡ counts the review output"   "grep -qx 'enable_output = true' '$PA/.pr_agent.toml' && [[ \$(grep -c 'REVIEW_JSON: \${{ steps.pragent.outputs.review }}' '$PAW') -eq 2 && \$(grep -c 'id: pragent' '$PAW') -eq 2 ]]"
+check "pr-agent: ⚡ counts the review output"   "grep -qx 'enable_output = true' '$PA/.pr_agent.toml' && [[ \$(grep -c 'REVIEW_JSON: \${{ steps.pragent.outputs.review }}' '$PAW') -eq 3 && \$(grep -c 'id: pragent' '$PAW') -eq 3 ]]"
 check "pr-agent: pull_request, never _target"  "grep -q '^  pull_request:' '$PAW' && ! grep -q 'pull_request_target' '$PAW'"
 check "pr-agent: no workflow_run gate"         "! grep -q 'workflow_run' '$PAW'"
 check "pr-agent: branch filter rendered"       "grep -qx '      - main' '$PAW' && grep -qxF \"      - 'epic/**'\" '$PAW'"
@@ -424,10 +424,27 @@ check "pr-agent: draft + fork guards"          "grep -q 'pull_request.draft == f
 check "pr-agent: slash cmd allowlist + prefix" "grep -q 'startsWith(github.event.comment.body' '$PAW' && grep -q '\"OWNER\",\"MEMBER\",\"COLLABORATOR\"' '$PAW'"
 check "pr-agent: concurrency split by event"   "grep -q 'group: pr-agent-.*github.event_name' '$PAW' && grep -q 'cancel-in-progress: .*github.event_name == ' '$PAW'"
 check "pr-agent: least-privilege permissions"  "grep -q '^  contents: read' '$PAW' && ! grep -q 'contents: write' '$PAW' && grep -q 'pull-requests: write' '$PAW'"
-check "pr-agent: both jobs have timeouts"      "[[ \$(grep -c 'timeout-minutes:' '$PAW') -eq 2 ]]"
+check "pr-agent: every job has a timeout"     "[[ \$(grep -c 'timeout-minutes:' '$PAW') -eq 3 ]]"
 check "pr-agent: model lives in toml only"     "grep -q '^model = \"gpt-5.3-codex\"' '$PA/.pr_agent.toml' && ! grep -q 'config.model' '$PAW' && ! grep -q '^custom_model_max_tokens' '$PA/.pr_agent.toml'"
 check "pr-agent: pushes re-run /review only"   "grep -q '^handle_push_trigger = true' '$PA/.pr_agent.toml' && grep -q '^push_commands = \[\"/review\"\]' '$PA/.pr_agent.toml' && ! grep -q 'pr_actions = .*synchronize' '$PA/.pr_agent.toml'"
 check "pr-agent: checklist has secret step"    "grep -q 'OPENAI_KEY' '$PA/docs/harness-checklist.md'"
+# #103: office/ PRs are not auto-reviewed (maruda-office writes their bodies);
+# the ai:pr-review label runs /review alone; a label never cancels a review.
+pa_job() { awk -v j="  $2:" '$0==j{f=1;print;next} f&&/^  [a-z-]+:$/{f=0} f' "$1"; }
+pa_if() { pa_job "$1" "$2" | sed -n '/^    if: >-$/,/^    steps:$/p'; }
+check "pr-agent: auto review skips office/"      "pa_if '$PAW' review | grep -qF \"!startsWith(github.event.pull_request.head.ref, 'office/')\""
+check "pr-agent: auto review skips labeled"      "pa_if '$PAW' review | grep -qF \"github.event.action != 'labeled'\""
+check "pr-agent: slash command keeps office/"    "pa_if '$PAW' slash-command | grep -q 'startsWith(github.event.comment.body' && ! pa_if '$PAW' slash-command | grep -q 'office/'"
+check "pr-agent: labeled is a trigger"           "grep -qE '^    types: \\[opened, synchronize, reopened, ready_for_review, labeled\\]$' '$PAW'"
+check "pr-agent: label job on ai:pr-review only" "pa_if '$PAW' label-review | grep -qF \"github.event.action == 'labeled'\" && pa_if '$PAW' label-review | grep -qF \"github.event.label.name == 'ai:pr-review'\""
+check "pr-agent: label job keeps guards"         "pa_if '$PAW' label-review | grep -q 'pull_request.draft == false' && pa_if '$PAW' label-review | grep -q 'head.repo.full_name == github.repository'"
+check "pr-agent: label job has no office/ skip"  "[[ -n \"\$(pa_if '$PAW' label-review)\" ]] && ! pa_if '$PAW' label-review | grep -q 'office/'"
+check "pr-agent: label job runs review only"     "pa_job '$PAW' label-review | grep -qx '          args: -m pr_agent.cli --pr_url=\${{ github.event.pull_request.html_url }} review' && ! pa_job '$PAW' label-review | grep -v '^ *#' | grep -q 'describe'"
+check "pr-agent: label job CLI credentials"      "pa_job '$PAW' label-review | grep -q 'GITHUB__USER_TOKEN: \${{ secrets.GITHUB_TOKEN }}' && pa_job '$PAW' label-review | grep -q 'OPENAI__KEY: \${{ secrets.OPENAI_KEY }}'"
+check "pr-agent: label never cancels a review"   "grep '^  cancel-in-progress: ' '$PAW' | grep -qF \"github.event_name == 'pull_request' && github.event.action != 'labeled' }}\" && grep -qF \"format('-label-{0}', github.event.label.name)\" '$PAW'"
+pa_bolt() { pa_job "$1" "$2" | sed -n '/^      # pr-agent posts each finding/,$p' | sed '/^$/d'; }
+check "pr-agent: ⚡ step copies identical"       "[[ \$(pa_bolt '$PAW' review | wc -l) -gt 30 ]] && diff <(pa_bolt '$PAW' review) <(pa_bolt '$PAW' slash-command) >/dev/null && diff <(pa_bolt '$PAW' review) <(pa_bolt '$PAW' label-review) >/dev/null"
+check "pr-agent: checklist names the label"      "grep -q 'ai:pr-review' '$PA/docs/harness-checklist.md'"
 if python3 -c 'import yaml' >/dev/null 2>&1; then
   check "yaml: pr-agent.yml parses" "python3 -c \"import yaml; yaml.safe_load(open('$PAW'))\""
 fi

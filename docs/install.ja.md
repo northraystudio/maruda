@@ -90,6 +90,27 @@ less install.sh && bash install.sh --langs go
   結果の見方：実行のたびに **PR Reviewer Guide** のコメントが新しく投稿され、
   その ⚡ の欄で指摘のあり・なしがわかる（「No major issues detected」か件数）。
   指摘の中身は、**Files changed** の差分の行への github-actions[bot] のコメントで読む
+- **ラベルで頼むレビュー。** PR に `ai:pr-review` ラベル（リポジトリに一度作っておく）
+  を付けると、その PR で `/review` が1回動く。review だけで、describe は動かない。
+  ブランチは問わない。ラベルは付いたまま残るので、もう一度動かすときは外して付け直すか、
+  `/review` とコメントする。
+- **maruda-office (coming soon) と併用するとき。** `office/` で始まるブランチの PR は
+  自動レビューしない。maruda-office はその PR の本文に、判断・レビュー・検証の記録を
+  自分で書く。`auto_describe` が PR を開いた時点で本文を書き換えると、それが失われるため。
+  ラベルと `/review` は、これらの PR でも使える。この除外が入る前の `pr-agent.yml` を
+  使っている場合は、maruda-office を使う前に `.pr_agent.toml` の `auto_describe` を
+  `false` にし、必要なときだけ `/describe` を手で呼ぶ。
+- **別の提供元のモデル（Claude など）に変えるとき。** 振る舞いは `.pr_agent.toml` に置き、
+  ワークフローにはキーだけを渡す。pr-agent 0.51.0（その版の
+  `docs/usage-guide/changing_a_model.md`）で確かめた手順：
+  1. 提供元のキーを、リポジトリの Secret（例: `ANTHROPIC_KEY`）として登録する。
+  2. `.pr_agent.toml` の `[config]` に `model = "anthropic/<model-id>"` と
+     `fallback_models = []` を書く。PR-Agent がそのモデルのトークン上限を知らない場合は、
+     `custom_model_max_tokens` も設定する。
+  3. `pr-agent.yml` の **3つの job すべて**に、
+     `ANTHROPIC__KEY: ${{ secrets.ANTHROPIC_KEY }}` を渡す（pr-agent は設定の
+     `anthropic.key` として読む。2つ続く下線は節の区切り）。
+     そのうえで `OPENAI_KEY` / `OPENAI__KEY` の行は消してよい。
 
 `--auto-factory` を付けると：
 
