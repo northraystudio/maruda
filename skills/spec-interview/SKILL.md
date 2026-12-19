@@ -1,6 +1,6 @@
 ---
 name: spec-interview
-description: "Turn a project's rough idea into its requirements document through a short interview — background and problem, purpose, what it should do, how, who gets what value, main features, technology, development environment, constraints, cautions, and open decisions — written to docs/SPEC.md (or a file the user names) only after the draft is approved. Given an existing file, reads it and asks only about what is missing, thin or contradictory. Use before setting up a new project, or whenever the project's intent needs writing down or tightening. Triggers: 仕様を固めたい, SPEC.mdを作って, 企画を詰めたい, 要件を整理して, SPEC.mdの足りないところを聞いて, 'write the spec', 'draft SPEC.md', 'interview me for the requirements', '/maruda:spec-interview'. Does NOT read code to fill the document (that is spec-doc), file Issues (gh-issue-drafter) or set up the project (setup)."
+description: "Turn a project's rough idea into its requirements document through a short interview — background and problem, purpose, what it should do, how, who gets what value, main features, scope and what is not built, done criteria, technology, development environment, constraints, cautions, and open decisions — written to docs/SPEC.md (or a file the user names) only after the draft is approved. Given an existing file, reads it and asks only about what is missing, thin or contradictory. Use before setting up a new project, or whenever the project's intent needs writing down or tightening. Triggers: 仕様を固めたい, SPEC.mdを作って, 企画を詰めたい, 要件を整理して, SPEC.mdの足りないところを聞いて, 'write the spec', 'draft SPEC.md', 'interview me for the requirements', '/maruda:spec-interview'. Does NOT read code to fill the document (that is spec-doc), file Issues (gh-issue-drafter) or set up the project (setup)."
 ---
 
 # Spec Interview
@@ -40,11 +40,20 @@ language; the English names here are only for reference.
 | 4 | 実現方法 (How) | The approach, at the level of a design direction |
 | 5 | 誰に何の価値を提供するのか (Who gets what value) | Each kind of user and what they get |
 | 6 | 主な提供機能 (Main features) | The features, in priority order |
-| 7 | 利用技術 (Technology) | Languages, frameworks, services — and why |
-| 8 | 開発環境 (Development environment) | Where and how it is built, tested and run |
-| 9 | 制約 (Constraints) | Fixed limits: budget, deadline, platform, law, existing systems |
-| 10 | 留意点 (Cautions) | Risks and things easy to get wrong |
-| 11 | 未決定事項 (Open decisions) | What is not decided yet, and what it depends on |
+| 7 | スコープ (Scope) | What this stage is — PoC, prototype, MVP or a release for customers — what it builds, and what it deliberately does **not** build |
+| 8 | 完了条件 (Done criteria) | What must be true to call this stage finished, in terms a person or a check can judge |
+| 9 | 利用技術 (Technology) | Languages, frameworks, services — and why |
+| 10 | 開発環境 (Development environment) | Where and how it is built, tested and run |
+| 11 | 制約 (Constraints) | Fixed limits: budget, deadline, platform, law, existing systems |
+| 12 | 留意点 (Cautions) | Risks and things easy to get wrong |
+| 13 | 未決定事項 (Open decisions) | What is not decided yet, and what it depends on |
+
+**Scope and done criteria belong to a stage.** A project does not start as a product
+for customers: a PoC proves one question, a prototype shows a flow, an MVP serves its
+first users. Ask which stage the document is for, and write sections 7 and 8 for that
+stage — "not built in this stage" is a valid entry, and it is what `gh-issue-drafter`
+turns into an Issue's out of scope. When the project moves to the next stage, the user
+revises these two sections; the rest usually stays.
 
 A file the user brought may have more sections, or name these differently. Match by
 meaning; keep the user's own headings and extra sections as they are.
@@ -65,14 +74,14 @@ meaning; keep the user's own headings and extra sections as they are.
 
 ### Step 2: Read it against the sections
 
-For each of the 11 sections, decide one state:
+For each of the 13 sections, decide one state:
 
 | State | When |
 |---|---|
 | **filled** | It answers the question concretely enough to act on |
 | **thin** | It exists but a later step could not act on it (one word, a slogan, "TBD" with no owner) |
 | **missing** | Not there |
-| **contradictory** | It disagrees with another section (e.g. the technology in 7 cannot meet a constraint in 9) |
+| **contradictory** | It disagrees with another section (e.g. the technology in 9 cannot meet a constraint in 11, or a done criterion in 8 needs a feature section 7 leaves out) |
 
 Do not read the code to decide or to fill anything: a requirements document records what
 people decided, and the code is not a decision. If the repository has code and the user
@@ -87,7 +96,7 @@ the user's job is approving, not writing.
 When a structured question tool (e.g. AskUserQuestion) is available, use it within its
 contract: at most 4 questions per call, every question with 2–4 options, option 1 the
 proposed answer marked "(Recommended)" when you have one, custom answers via the tool's
-own "Other". Ask in rounds — the most fundamental sections first (1–3 before 6–8),
+own "Other". Ask in rounds — the most fundamental sections first (1–3 and the stage in 7 before 9–10),
 because their answers change the proposals for the rest. If the tool is unavailable or
 fails, ask the same questions as plain text and wait.
 

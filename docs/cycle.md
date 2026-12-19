@@ -219,8 +219,9 @@ credentials, network and write access. The contract is written out in each skill
 - `spec-interview` — Writes the project's requirements document (`docs/SPEC.md`
   by default, or a file the user names) through a short interview: background
   and problem, purpose, what it should achieve, how, who gets what value, main
-  features, technology, development environment, constraints, cautions, and
-  open decisions. Given an existing file it asks only about what is missing,
+  features, scope (the stage — PoC, prototype, MVP or release — and what it does
+  not build), done criteria, technology, development environment, constraints,
+  cautions, and open decisions. Given an existing file it asks only about what is missing,
   thin or contradictory, and writes nothing before the draft is approved. It
   never fills a section from the code, and stops on a `spec-doc` output. See
   `docs/adr/0010`.

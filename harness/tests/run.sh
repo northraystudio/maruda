@@ -623,9 +623,11 @@ check "spec-doc: old output is recognised by its content, not by existence" "sed
 # code-derived spec (spec-doc) is never taken for it.
 SI_SKILL="$ROOT/skills/spec-interview/SKILL.md"
 check "spec-interview: frontmatter name matches the directory" "sed -n '2p' '$SI_SKILL' | grep -qx 'name: spec-interview'"
-for h in '背景・課題' '目的' '実現したいこと' '実現方法' '誰に何の価値を提供するのか' '主な提供機能' '利用技術' '開発環境' '制約' '留意点' '未決定事項'; do
+for h in '背景・課題' '目的' '実現したいこと' '実現方法' '誰に何の価値を提供するのか' '主な提供機能' 'スコープ' '完了条件' '利用技術' '開発環境' '制約' '留意点' '未決定事項'; do
   check "spec-interview: section $h" "grep -qE '^\\| [0-9]+ \\| $h ' '$SI_SKILL'"
 done
+check "spec-interview: 13 sections, numbered in order" "[[ \$(grep -cE '^\\| [0-9]+ \\| ' '$SI_SKILL') -eq 13 ]] && grep -qE '^\\| 7 \\| スコープ ' '$SI_SKILL' && grep -qE '^\\| 8 \\| 完了条件 ' '$SI_SKILL'"
+check "spec-interview: scope names the stage and what is not built" "grep -qF 'PoC, prototype, MVP or a release for customers' '$SI_SKILL' && grep -qF 'does **not** build' '$SI_SKILL'"
 check "spec-interview: default target is docs/SPEC.md" "grep -qF 'else \`docs/SPEC.md\`' '$SI_SKILL'"
 check "spec-interview: writes nothing before approval" "grep -qF 'Write nothing before the user approves.' '$SI_SKILL'"
 check "spec-interview: stops on spec-doc output" "grep -qF '**Stop if it is code-derived output of \`spec-doc\`**' '$SI_SKILL' && grep -qF '# Specification:' '$SI_SKILL'"
