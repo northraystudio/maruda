@@ -632,6 +632,19 @@ for f in README.md README.ja.md docs/cycle.md; do
 done
 check "spec-interview: in the README usage list" "grep -qx '/maruda:spec-interview' '$ROOT/README.md' && grep -qx '/maruda:spec-interview' '$ROOT/README.ja.md'"
 
+# ── 8g. setup reads the requirements and confirms (#114) ──
+# A requirements document is the user's own statement: setup proposes from it but still
+# confirms, still asks what it leaves open, and never copies it into CLAUDE.md.
+SU_SKILL="$ROOT/skills/setup/SKILL.md"
+check "setup: asks for the requirements document in Phase 0" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF 'Ask for the requirements document'"
+check "setup: offers spec-interview when there is none" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '/maruda:spec-interview'"
+check "setup: a spec is a statement, not auto-detection" "grep -qF 'A requirements document is a statement, not a detection.' '$SU_SKILL'"
+check "setup: proposals from the spec are confirmed" "grep -qF 'every proposal is still confirmed' '$SU_SKILL'"
+check "setup: open decisions are still asked" "grep -qF 'anything it lists under its open decisions' '$SU_SKILL'"
+check "setup: spec-doc output is not a spec" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '# Specification:'"
+check "setup: CLAUDE.md gets a Project section with the spec path" "grep -qF 'add a \`## Project\` section' '$SU_SKILL'"
+check "setup: the spec body is never copied into CLAUDE.md" "grep -qF \"Never copy the spec's body\" '$SU_SKILL'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"
