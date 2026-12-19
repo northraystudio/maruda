@@ -604,6 +604,17 @@ check "unattended: planner header leads with marker + CONTRACT" "grep -A1 -xF '<
 check "unattended: resolver header leads with marker + CONTRACT" "grep -A1 -F '<!-- gh-issue-resolver:unattended-result -->' '$RS_SKILL' | grep -q '^ *CONTRACT: 1\$'"
 check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -qx 'CONTRACT: 1' && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -qx 'HEAD: <full sha of HEAD>'"
 
+# ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──
+# docs/SPEC.md is the requirements (spec-interview). On a case-insensitive file system it is the
+# same file as docs/spec.md, so the code-derived spec must not use that name anywhere.
+SD_SKILL="$ROOT/skills/spec-doc/SKILL.md"
+check "spec-doc: whole-project output is SPEC_FROM_CODE.md" "grep -qF '| Full codebase | \`docs/SPEC_FROM_CODE.md\` |' '$SD_SKILL'"
+check "spec-doc: module output is SPEC_FROM_CODE.<module>.md" "grep -qF '| Single module | \`docs/SPEC_FROM_CODE.<module>.md\` |' '$SD_SKILL'"
+check "spec-doc: no docs/spec.md as an output or a reference elsewhere" "! grep -rnE 'docs/spec\.(md|<module>)' '$ROOT/skills' '$ROOT/harness/templates' '$ROOT/harness/scripts' '$ROOT/docs/cycle.md' '$ROOT/README.md' '$ROOT/README.ja.md' | grep -v '^$SD_SKILL:'"
+check "spec-doc: no output table row names docs/spec.*" "! grep -qE '^\\|.*docs/spec\\.(md|<module>)' '$SD_SKILL'"
+check "spec-doc: old output is renamed only after approval" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'wait for approval'"
+check "spec-doc: old output is recognised by its content, not by existence" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF '# Specification:' && sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'case included'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

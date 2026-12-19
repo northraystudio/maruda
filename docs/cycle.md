@@ -214,7 +214,7 @@ credentials, network and write access. The contract is written out in each skill
 ### Documentation and setup
 
 - `spec-doc` — Generates a machine-readable "Living Specification"
-  (`docs/spec.md`) from source code. Covers architecture, interfaces, data
+  (`docs/SPEC_FROM_CODE.md`) from source code. Covers architecture, interfaces, data
   models, state transitions, and development constraints. Syncs with existing
   specs rather than replacing them.
 - `setup` — Installs the full harness into the current project through a short
