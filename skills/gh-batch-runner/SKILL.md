@@ -82,6 +82,10 @@ git worktree add ../epic-<epic-number>-<slug> epic/<epic-number>-<slug>
 The epic branch is a staging area, not a protected branch. Branch protection stays on the
 integration branch, and that is where the gate is.
 
+Steps 4–6 run in that worktree — every member's commit, the whole-branch verification and
+review, the push and the PR. **The main working tree is never switched to the epic
+branch**; it may belong to someone else, or to another session running in parallel.
+
 ### Step 4: Implement each Issue on the epic branch
 
 For each member Issue, in the Step 2 order, follow `gh-issue-resolver` Steps 3–4 with:
@@ -217,6 +221,22 @@ Stop, leave the branch and the Epic in place, and report — never merge past a 
 ✅ Batch #<epic-number> implemented and verified.
    Members: #12 #15 #18 | Epic branch: epic/<n>-<slug> | PR: <url>
    Tests: pass | Batch regressions fixed: 1 | Pre-existing handed off: 2
+```
+
+### Step 9: Cleanup (on explicit user instruction only)
+
+Only when the user asks (typically after the PR is merged). Run it from outside the
+worktree, and do not switch any working tree's branch:
+
+Diagnosis reports from Steps 4 and 5 (each member's verification and the whole branch's) are handled as in `gh-issue-resolver` Step 9 (offer to move
+them to the main working tree, nothing else left behind). A base-side diagnosis in Step 5
+uses the temporary worktree `../epic-<epic-number>-<slug>-base` described in
+`gh-issue-resolver` 8.2.
+
+```bash
+git worktree remove ../epic-<epic-number>-<slug>   # refuses on uncommitted changes: stop and report, never --force
+git branch -d epic/<epic-number>-<slug>
+git fetch --prune
 ```
 
 ## Key Principles
