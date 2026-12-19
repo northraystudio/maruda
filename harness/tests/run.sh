@@ -611,6 +611,9 @@ SD_SKILL="$ROOT/skills/spec-doc/SKILL.md"
 check "spec-doc: whole-project output is SPEC_FROM_CODE.md" "grep -qF '| Full codebase | \`docs/SPEC_FROM_CODE.md\` |' '$SD_SKILL'"
 check "spec-doc: module output is SPEC_FROM_CODE.<module>.md" "grep -qF '| Single module | \`docs/SPEC_FROM_CODE.<module>.md\` |' '$SD_SKILL'"
 check "spec-doc: no docs/spec.md as an output or a reference elsewhere" "! grep -rnE 'docs/spec\.(md|<module>)' '$ROOT/skills' '$ROOT/harness/templates' '$ROOT/harness/scripts' '$ROOT/docs/cycle.md' '$ROOT/README.md' '$ROOT/README.ja.md' | grep -v '^$SD_SKILL:'"
+# Inside spec-doc the old name may appear only where the rename is explained: the paragraph
+# under the output table and the 1.1a migration section.
+check "spec-doc: old name only in the rename explanation" "! sed -e '/^The name says where the content came from/,/^### 1.2 /d' '$SD_SKILL' | grep -qE 'docs/spec\.(md|<module>)'"
 check "spec-doc: no output table row names docs/spec.*" "! grep -qE '^\\|.*docs/spec\\.(md|<module>)' '$SD_SKILL'"
 check "spec-doc: old output is renamed only after approval" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'wait for approval'"
 check "spec-doc: old output is recognised by its content, not by existence" "sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF '# Specification:' && sed -n '/^### 1.1a /,/^### 1.2 /p' '$SD_SKILL' | grep -qF 'case included'"
@@ -644,6 +647,10 @@ check "setup: open decisions are still asked" "grep -qF 'anything it lists under
 check "setup: spec-doc output is not a spec" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '# Specification:'"
 check "setup: CLAUDE.md gets a Project section with the spec path" "grep -qF 'add a \`## Project\` section' '$SU_SKILL'"
 check "setup: the spec body is never copied into CLAUDE.md" "grep -qF \"Never copy the spec's body\" '$SU_SKILL'"
+check "setup: the Project section text is approved in the summary" "sed -n '/^### Phase 4/,/^\*\*Preferred path/p' '$SU_SKILL' | grep -qF 'exact text of the'"
+check "setup: no second Project section on a re-run" "grep -qF 'do not add a second one' '$SU_SKILL'"
+check "setup: spec-doc output is not offered again" "sed -n '/^### Phase 0/,/^### Phase 1 /p' '$SU_SKILL' | grep -qF '**without** offering that file'"
+check "setup: --minimal is described as writing no CLAUDE.md" "grep -qF -- '--minimal\` install (hooks, settings and rules only — **no CLAUDE.md**' '$SU_SKILL'"
 
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
