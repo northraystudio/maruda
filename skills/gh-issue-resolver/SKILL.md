@@ -278,8 +278,11 @@ git worktree remove --force ../<branch-name>-base
 This temporary worktree is the only one ever removed with `--force`: it was created by this
 step from a commit, nothing is developed in it, and what it holds beyond that commit is the
 diagnosis output (e.g. `docs/dependency-audit/`), already read. Read the base-side result
-before removing it. If the directory already exists, it is a leftover of an earlier run:
-remove it the same way first.
+before removing it. If the directory already exists before `git worktree add`, do not
+remove it on that assumption: only when `git worktree list --porcelain` lists that exact
+path as a `detached` worktree is it a leftover of this step, to be removed the same way.
+Anything else there — a worktree on a branch, a plain directory, a path git does not know —
+may be someone's work, possibly another session's: stop and report it.
 
 `dependency-audit` has no baseline flag: run it on `<base-ref>` (a temporary worktree of it,
 as above) and on this branch **back to back in one session**, the second run
@@ -438,11 +441,12 @@ working tree's branch:
 
 Diagnosis reports written in Step 8 (`docs/evaluation/`, `docs/security-audit/`,
 `docs/dependency-audit/`) stay untracked in the worktree, and `git worktree remove` refuses
-while they are there. Before removing, list what is left (`git -C ../<branch-name> status
---porcelain`). If it is only those reports, offer to move them to the same paths in the main
-working tree — where they landed before 0.10.1, for `progress-dashboard` to find — without
-overwriting a file that exists there; move them only after the user agrees. Anything else
-left in the worktree: stop and report it.
+while they are there. Before removing, list what is left file by file
+(`git -C ../<branch-name> status --porcelain --untracked-files=all`). If it is only those
+reports, offer to move them to the same paths in the main working tree — where they landed
+before 0.10.1, for `progress-dashboard` to find — without overwriting a file that exists
+there; move them only after the user agrees. If the user declines, or anything else is left
+in the worktree, stop and report it: the worktree and the branch stay.
 
 ```bash
 # Remove the worktree first — a branch that is checked out in a worktree cannot be deleted.

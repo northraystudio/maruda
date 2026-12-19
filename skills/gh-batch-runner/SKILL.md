@@ -228,7 +228,7 @@ Stop, leave the branch and the Epic in place, and report — never merge past a 
 Only when the user asks (typically after the PR is merged). Run it from outside the
 worktree, and do not switch any working tree's branch:
 
-Diagnosis reports from Step 5 are handled as in `gh-issue-resolver` Step 9 (offer to move
+Diagnosis reports from Steps 4 and 5 (each member's verification and the whole branch's) are handled as in `gh-issue-resolver` Step 9 (offer to move
 them to the main working tree, nothing else left behind). A base-side diagnosis in Step 5
 uses the temporary worktree `../epic-<epic-number>-<slug>-base` described in
 `gh-issue-resolver` 8.2.

@@ -671,6 +671,9 @@ check "worktree: batch-runner cleanup removes the worktree before the branch" "s
 check "worktree: the working worktree is never removed with --force" "! sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -E 'git worktree remove[^\`]*(--force|-f )[^\`]*[.][.]/(<branch-name>|epic-<epic-number>-<slug>)( |\$)' && grep -qF 'never with \`--force\`' '$RZ_SKILL'"
 check "worktree: base-side diagnoses use a temporary worktree" "grep -qF 'git worktree add --detach ../<branch-name>-base <base-ref>' '$RZ_SKILL'"
 check "worktree: only the temporary base worktree is force-removed" "[[ \$(sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -cE 'git worktree remove[^\`]*(--force|-f )') -eq 1 ]] && grep -qF 'git worktree remove --force ../<branch-name>-base' '$RZ_SKILL'"
+check "worktree: a leftover base worktree is removed only when git lists it as detached" "grep -qF 'lists that exact' '$RZ_SKILL' && grep -qF 'stop and report it.' '$RZ_SKILL'"
+check "worktree: cleanup lists untracked files one by one, and a refusal stops it" "grep -qF 'status --porcelain --untracked-files=all' '$RZ_SKILL' && grep -qF 'If the user declines, or anything else is left' '$RZ_SKILL'"
+check "worktree: batch cleanup covers per-member and whole-branch reports" "grep -qF 'Diagnosis reports from Steps 4 and 5' '$BR_SKILL'"
 check "worktree: a batch has its own base worktree path" "grep -qF '../epic-<epic-number>-<slug>-base' '$RZ_SKILL' && grep -qF '../epic-<epic-number>-<slug>-base' '$BR_SKILL'"
 check "worktree: cleanup handles diagnosis reports before removing" "sed -n '/^### Step 9:/,/^## /p' '$RZ_SKILL' | grep -qF 'move them only after the user agrees'"
 
