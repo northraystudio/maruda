@@ -151,8 +151,8 @@ the review marks `unchanged since the previous run` means the fix did not work: 
 rather than trying the same thing again. Commit each fix before re-running the review.
 
 A **Scope** finding is fixed by taking the out-of-scope change back out — restoring that
-file to what it was when the branch was cut (`git checkout $(git merge-base <base-ref> HEAD)
--- <file>`, the same commit the review compares against; `git rm <file>` when the branch
+file to what it was when the branch was cut
+(`git checkout $(git merge-base <base-ref> HEAD) -- <file>`, the same commit the review compares against; `git rm <file>` when the branch
 added it) is always allowed, and is not "leaving the 影響範囲". If the agreed
 work cannot be done without that file, the plan is wrong: go to 8.7. Any other fix that
 would leave the agreed 影響範囲 goes to 8.7 immediately.
@@ -265,14 +265,21 @@ this Issue:
 ```
 
 **A checkout of the base.** When a diagnosis must run on `<base-ref>` itself, give it a
-temporary worktree and remove it afterwards — never the main working tree, which may be on
-any branch:
+temporary worktree next to this one — `../<branch-name>-base`, or
+`../epic-<epic-number>-<slug>-base` in a batch — and remove it afterwards. Never use the
+main working tree, which may be on any branch:
 
 ```bash
 git worktree add --detach ../<branch-name>-base <base-ref>
-# … run the diagnosis there …
-git worktree remove ../<branch-name>-base
+# … run the diagnosis there, and read its report before going on …
+git worktree remove --force ../<branch-name>-base
 ```
+
+This temporary worktree is the only one ever removed with `--force`: it was created by this
+step from a commit, nothing is developed in it, and what it holds beyond that commit is the
+diagnosis output (e.g. `docs/dependency-audit/`), already read. Read the base-side result
+before removing it. If the directory already exists, it is a leftover of an earlier run:
+remove it the same way first.
 
 `dependency-audit` has no baseline flag: run it on `<base-ref>` (a temporary worktree of it,
 as above) and on this branch **back to back in one session**, the second run
@@ -428,6 +435,14 @@ Typical trigger: the PR has been merged and the user is ready to discard the fea
 
 Run it from outside the worktree (e.g. the main working tree), and do not switch any
 working tree's branch:
+
+Diagnosis reports written in Step 8 (`docs/evaluation/`, `docs/security-audit/`,
+`docs/dependency-audit/`) stay untracked in the worktree, and `git worktree remove` refuses
+while they are there. Before removing, list what is left (`git -C ../<branch-name> status
+--porcelain`). If it is only those reports, offer to move them to the same paths in the main
+working tree — where they landed before 0.10.1, for `progress-dashboard` to find — without
+overwriting a file that exists there; move them only after the user agrees. Anything else
+left in the worktree: stop and report it.
 
 ```bash
 # Remove the worktree first — a branch that is checked out in a worktree cannot be deleted.

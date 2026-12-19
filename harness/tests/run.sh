@@ -657,7 +657,9 @@ check "setup: --minimal is described as writing no CLAUDE.md" "grep -qF -- '--mi
 # ── 8h. Work stays in the worktree (#117) ──
 # Several sessions may run in parallel; the main working tree belongs to whoever uses it.
 # The only `git checkout` left restores files (`… -- <file>`); none switches a branch.
-checkouts_without_paths() { tr '\n' ' ' <"$1" | grep -oE 'git checkout [^`|]*' | grep -vF ' -- '; }
+# Line by line: a `git switch`, or a `git checkout` whose own code span (up to the next
+# backtick or comment) has no ` -- <path>`, is a branch switch.
+checkouts_without_paths() { grep -nE 'git (checkout|switch)( |$)' "$1" | grep -vE 'git checkout [^`#]* -- '; }
 BR_SKILL="$ROOT/skills/gh-batch-runner/SKILL.md"
 RZ_SKILL="$ROOT/skills/gh-issue-resolver/SKILL.md"
 check "worktree: resolver never switches a branch with git checkout" "[[ -z \"\$(checkouts_without_paths '$RZ_SKILL')\" ]]"
@@ -666,8 +668,11 @@ check "worktree: resolver says the main working tree is never switched" "grep -q
 check "worktree: resolver runs the PR from the worktree" "sed -n '/^### Step 7:/,/^### Step 8:/p' '$RZ_SKILL' | grep -qF 'Run this step from the worktree.'"
 check "worktree: resolver cleanup removes the worktree before the branch" "sed -n '/^### Step 9:/,/^## /p' '$RZ_SKILL' | grep -nE 'git worktree remove|git branch -d' | head -1 | grep -qF 'git worktree remove'"
 check "worktree: batch-runner cleanup removes the worktree before the branch" "sed -n '/^### Step 9:/,/^## /p' '$BR_SKILL' | grep -nE 'git worktree remove|git branch -d' | head -1 | grep -qF 'git worktree remove'"
-check "worktree: never removed with --force" "! sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -E 'git worktree remove[^\`]*(--force|-f )' && grep -qF 'never with \`--force\`' '$RZ_SKILL'"
+check "worktree: the working worktree is never removed with --force" "! sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -E 'git worktree remove[^\`]*(--force|-f )[^\`]*[.][.]/(<branch-name>|epic-<epic-number>-<slug>)( |\$)' && grep -qF 'never with \`--force\`' '$RZ_SKILL'"
 check "worktree: base-side diagnoses use a temporary worktree" "grep -qF 'git worktree add --detach ../<branch-name>-base <base-ref>' '$RZ_SKILL'"
+check "worktree: only the temporary base worktree is force-removed" "[[ \$(sed 's/#.*//' '$RZ_SKILL' '$BR_SKILL' | grep -cE 'git worktree remove[^\`]*(--force|-f )') -eq 1 ]] && grep -qF 'git worktree remove --force ../<branch-name>-base' '$RZ_SKILL'"
+check "worktree: a batch has its own base worktree path" "grep -qF '../epic-<epic-number>-<slug>-base' '$RZ_SKILL' && grep -qF '../epic-<epic-number>-<slug>-base' '$BR_SKILL'"
+check "worktree: cleanup handles diagnosis reports before removing" "sed -n '/^### Step 9:/,/^## /p' '$RZ_SKILL' | grep -qF 'move them only after the user agrees'"
 
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
