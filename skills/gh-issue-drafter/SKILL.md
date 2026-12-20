@@ -331,7 +331,11 @@ only when they are substantial.
 
 After approval, file in dependency order with Steps 5–6.5. For an existing open Epic that
 gains a child, append the approved `- [ ]` items to the end of its `## 受入条件` section —
-heading and form unchanged, every other line of the body as it was — and write the body
+heading and form unchanged, every other line of the body as it was. An Epic without that
+section (filed before it existed, by `gh-batch-runner`, or by hand) gets a new
+`## 受入条件` section just above its `## 子 Issue` (or `## まとめて対応する Issue`) list, or
+above the closing `---` when it has neither — say so in the list, since it adds what a
+downstream orchestrator will read. Write the body
 back (`gh issue view <epic> --json body --jq .body` to read it, `gh issue edit <epic>
 --body-file <file>` to write it). Then record each approved
 `blocked_by` link — the REST **integer id** of the blocker, with `-F`:
