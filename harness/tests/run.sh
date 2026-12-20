@@ -470,11 +470,14 @@ pg_run noted 11 2026-01-01T00:00:20Z yes 12 2026-01-01T00:00:21Z no
 pg_run none 9 2026-01-01T00:00:05Z no
 PG_REVIEW='{"key_issues_to_review":[]}' pg_run quiet 11 2026-01-01T00:00:20Z bolt
 PG_REVIEW='' pg_run nooutput 11 2026-01-01T00:00:20Z no
+PG_REVIEW='' pg_run nooutput0 9 2026-01-01T00:00:05Z no
 check "pr-agent ⚡: its one Guide is edited, an older one is not" "[[ \"\$(cat '$PG/one.patched')\" == '11 1' ]]"
 check "pr-agent ⚡: two candidate Guides — none edited, a warning" "[[ ! -s '$PG/two.patched' ]] && grep -q '::warning::2 Reviewer Guides' '$PG/two.out'"
 check "pr-agent ⚡: a Guide already noted is not a candidate" "[[ \"\$(cat '$PG/noted.patched')\" == '12 1' ]]"
 check "pr-agent ⚡: its Guide is tagged even with nothing to add" "[[ \"\$(cat '$PG/quiet.patched')\" == '11 1' ]] && grep -q 'no findings' '$PG/quiet.out'"
-check "pr-agent ⚡: its Guide is tagged when the review output is missing" "[[ \"\$(cat '$PG/nooutput.patched')\" == '11 1' ]] && grep -q 'wrote no review output' '$PG/nooutput.out'"
+# #127: a run with no review output (/describe, /ask, a failed run) cannot claim a Guide.
+check "pr-agent ⚡: no review output — the one candidate Guide is not touched" "[[ ! -s '$PG/nooutput.patched' ]] && grep -q 'No review output from this run' '$PG/nooutput.out'"
+check "pr-agent ⚡: no review output, no candidate — nothing edited" "[[ ! -s '$PG/nooutput0.patched' ]] && grep -q 'No review output from this run' '$PG/nooutput0.out'"
 check "pr-agent ⚡: no Guide since the run started — nothing edited" "[[ ! -s '$PG/none.patched' ]] && grep -q 'No Reviewer Guide to note' '$PG/none.out'"
 # #103: office/ PRs are not auto-reviewed (maruda-office writes their bodies);
 # the ai:pr-review label runs /review alone; a label never cancels a review.
