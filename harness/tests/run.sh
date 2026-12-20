@@ -728,6 +728,25 @@ check "worktree: batch cleanup covers per-member and whole-branch reports" "grep
 check "worktree: a batch has its own base worktree path" "grep -qF '../epic-<epic-number>-<slug>-base' '$RZ_SKILL' && grep -qF '../epic-<epic-number>-<slug>-base' '$BR_SKILL'"
 check "worktree: cleanup handles diagnosis reports before removing" "sed -n '/^### Step 9:/,/^## /p' '$RZ_SKILL' | grep -qF 'move them only after the user agrees'"
 
+# ── 8i. drafter files Epics from the requirements document (#118) ──
+# A drafted Epic carries `## 受入条件` as `- [ ]` items: a downstream orchestrator reads it
+# as its acceptance checklist, so the heading is a contract like the markers.
+DR_SKILL="$ROOT/skills/gh-issue-drafter/SKILL.md"
+epic_template() { # the body of the drafter's Epic heredoc, from `--label epic` to its marker
+  awk '/gh issue create --title "Epic: .*--label epic/{on=1} on{print} on&&/<!-- gh-issue-drafter:epic -->/{exit}' "$1"
+}
+check "drafter: Epic template has the ## 受入条件 heading" "epic_template '$DR_SKILL' | grep -qx '## 受入条件'"
+check "drafter: 受入条件 items are - [ ] lines" "epic_template '$DR_SKILL' | awk '/^## 受入条件\$/{f=1;next} f&&/^## /{exit} f&&/^- \\[ \\] /{n++} END{exit !(n>=1)}'"
+check "drafter: 受入条件 comes before 子 Issue" "epic_template '$DR_SKILL' | grep -nE '^## (受入条件|子 Issue)\$' | cut -d: -f2 | paste -sd, - | grep -qx '## 受入条件,## 子 Issue'"
+check "drafter: 受入条件 is stated as a contract read downstream" "grep -qF '**\`## 受入条件\` is a contract, not decoration.**' '$DR_SKILL' && grep -qF 'never rename or reformat' '$DR_SKILL'"
+check "drafter: both markers kept" "grep -qF '<!-- gh-issue-drafter:epic -->' '$DR_SKILL' && grep -qF '<!-- gh-issue-drafter:scoped-issue -->' '$DR_SKILL'"
+check "drafter: requirements path stops on spec-doc output" "awk '/^## From a requirements document/{f=1} f' '$DR_SKILL' | grep -qF '**Stop if it is code-derived output of \`spec-doc\`**' && awk '/^## From a requirements document/{f=1} f' '$DR_SKILL' | grep -qF '> Last Updated: … | Scope: …'"
+check "drafter: only the current stage is filed" "grep -qF 'This path turns **the current stage** of it into Issues — never every stage at once.' '$DR_SKILL'"
+check "drafter: nothing filed before the one approval" "grep -qF 'Nothing is filed before that approval: no' '$DR_SKILL'"
+check "drafter: duplicates checked against open and closed Issues" "grep -qF 'gh issue list --state all' '$DR_SKILL' && grep -qF '既存 #<n> — 起票しない' '$DR_SKILL'"
+check "drafter: never adds ai:ready, has no unattended mode" "grep -qF 'never a label that starts automated work' '$DR_SKILL' && ! grep -qE -- '--unattended|^## Unattended' '$DR_SKILL'"
+check "drafter: an Epic of one child is an Issue" "grep -qF 'an Epic of one child is too small' '$DR_SKILL'"
+
 # ── 9. Arg validation ────────────────────────
 check "args: no flags fails"       "! bash '$SETUP' --target '$WORK' >/dev/null 2>&1"
 check "args: bad lang fails"       "! bash '$SETUP' --target '$WORK' --langs rust >/dev/null 2>&1"

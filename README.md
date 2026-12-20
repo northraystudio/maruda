@@ -86,7 +86,7 @@ never edit code or data.
 | [report-to-issues](skills/report-to-issues/SKILL.md) | Turns evaluation and audit reports into GitHub Issues, interactively |
 | [sakuda-triage](skills/sakuda-triage/SKILL.md) | Checks [sakuda](https://github.com/northraystudio/sakuda) (DAST) findings against the source via its MCP: confirmed / false-positive / accepted with `file:line`, written back to sakuda after approval |
 | [rule-proposer](skills/rule-proposer/SKILL.md) | Turns confirmed findings into Semgrep rules with tested fixtures — or says why a finding cannot be a rule; writes only after approval |
-| [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | Turns a rough idea into a scoped Issue (Done / Out of scope / Design constraints); splits or files an Epic when it is too big |
+| [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | Turns a rough idea into a scoped Issue (Done / Out of scope / Design constraints); splits or files an Epic when it is too big; files the current stage of `docs/SPEC.md` as Epics and Issues |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Investigates an Issue and posts an agreed plan as a comment |
 | [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, has the change reviewed, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
 | [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | Reads a diff against the agreed plan before the PR — scope, Done conditions, weakened tests — plus one fresh-context bug read; Important / Nit / Pre-existing with `file:line`, and a flag for changes a human must read |

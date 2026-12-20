@@ -119,8 +119,8 @@ marked — and ask for approval. **Write nothing before the user approves.**
 Offer the next step in one line, without starting it:
 
 - No harness yet → "続けて `/maruda:setup` で環境を作りますか？ 仕様から答えの案を作るので、確認だけで進みます。"
-- Harness already installed → the open decisions that should become Issues can go to
-  `/maruda:gh-issue-drafter`.
+- Harness already installed → `/maruda:gh-issue-drafter` can file this stage's scope as
+  Epics and Issues from the document (and the open decisions as Issues), after one approval.
 
 ## Key Principles
 

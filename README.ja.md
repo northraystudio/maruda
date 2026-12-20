@@ -86,7 +86,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 | [report-to-issues](skills/report-to-issues/SKILL.md) | 評価・監査レポートを対話的に GitHub Issue に登録する |
 | [sakuda-triage](skills/sakuda-triage/SKILL.md) | [sakuda](https://github.com/northraystudio/sakuda)（DAST）の検出を MCP 経由で取得し、ソースと突き合わせて confirmed / false-positive / accepted を `file:line` 付きで判定する。sakuda への書き戻しは承認後だけ |
 | [rule-proposer](skills/rule-proposer/SKILL.md) | 確定した検出を、fixture でテスト済みの Semgrep ルールにする。ルールにできないものは理由を示す。書き込みは承認後だけ |
-| [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | ざっくりした要望を、完了条件・触らない範囲・設計方針の揃った Issue にする。大きすぎれば分割か Epic を提案 |
+| [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | ざっくりした要望を、完了条件・触らない範囲・設計方針の揃った Issue にする。大きすぎれば分割か Epic を提案。`docs/SPEC.md` の今の段階を Epic と Issue に切って起票する |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Issue を調査し、合意プランをコメントとして投稿する |
 | [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装し、レビューを通してから PR を出し、診断を再実行して自分が壊した分だけ直す |
 | [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | PR の前に、差分を合意プランと照合する（影響範囲・完了条件・テストの弱体化）。新しい文脈でのバグ読みを 1 回加え、Important / Nit / Pre-existing を `file:line` 付きで出し、人が必ず見る変更に印を付ける |

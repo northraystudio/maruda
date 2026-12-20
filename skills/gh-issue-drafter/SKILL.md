@@ -1,6 +1,6 @@
 ---
 name: gh-issue-drafter
-description: "Turn a rough, hand-written intent into a well-scoped GitHub Issue before planning starts. Takes a loose 'what I want' from the user, proposes the missing structure (Done definition, Out of scope, Design constraints), gets the user's approval, and creates the Issue via the gh CLI with a scoped-issue marker so gh-issue-planner can pick it up. When the intent is too large for one Issue, it proposes splitting it into independent Issues or an Epic with sub-issues. This is the human-authored counterpart to report-to-issues (which registers machine-generated findings). Use when the user wants to file a new Issue from a rough idea, is about to write an Issue by hand, or asks to turn a note/thought into an Issue. Triggers include requests like Issueを起こして / Issueを作って / ざっくり書くのでIssueにして, 'draft an issue', 'create an issue for', 'turn this into an issue', 'file an issue'. Does NOT plan or implement — hand off to gh-issue-planner for the response plan, then gh-issue-resolver for implementation."
+description: "Turn a rough, hand-written intent into a well-scoped GitHub Issue before planning starts. Takes a loose 'what I want' from the user, proposes the missing structure (Done definition, Out of scope, Design constraints), gets the user's approval, and creates the Issue via the gh CLI with a scoped-issue marker so gh-issue-planner can pick it up. When the intent is too large for one Issue, it proposes splitting it into independent Issues or an Epic with sub-issues. This is the human-authored counterpart to report-to-issues (which registers machine-generated findings). Use when the user wants to file a new Issue from a rough idea, is about to write an Issue by hand, or asks to turn a note/thought into an Issue. Given a requirements document (default docs/SPEC.md), it splits the current stage's scope into feature chunks and files an Epic or an Issue per chunk, skipping what already exists. Triggers include requests like Issueを起こして / Issueを作って / ざっくり書くのでIssueにして / SPEC.mdからIssueを作って / 要件からEpicを切って, 'draft an issue', 'create an issue for', 'turn this into an issue', 'file an issue', 'file the epics from the spec'. Does NOT plan or implement — hand off to gh-issue-planner for the response plan, then gh-issue-resolver for implementation."
 ---
 
 # GitHub Issue Drafter
@@ -36,6 +36,9 @@ question.
 Take the user's input as the raw *What*. Do **not** ask them to rewrite it or expand it
 themselves — capturing intent cheaply is the whole point. If the input is a single line,
 that is fine.
+
+If the input is a requirements document — a file the user names, or "from the spec" with
+no file — follow *From a requirements document* below instead of Steps 2–4.
 
 If repository context is unclear, establish it:
 
@@ -213,6 +216,11 @@ gh issue create --title "Epic: <what ships together>" --label epic --body "$(cat
 
 <the overall goal, in one or two sentences>
 
+## 受入条件
+
+- [ ] <what a person checks, once, to accept the whole Epic>
+- [ ] <…>
+
 ## 子 Issue
 
 - #<n1> <title>
@@ -227,6 +235,12 @@ EOF
 )"
 ```
 
+**`## 受入条件` is a contract, not decoration.** A downstream orchestrator reads this
+section as the checklist for the Epic's acceptance review, so the heading is exactly
+`## 受入条件` and every item is a `- [ ]` line — like the markers, never rename or reformat
+it. The items describe what a person verifies once, across the children, to accept the
+Epic as a whole; draft them with the children and get them approved in the same pass.
+
 Attach each child exactly as `gh-batch-runner` does — the REST **integer id**, with `-F`:
 
 ```bash
@@ -238,6 +252,82 @@ Record `blocked_by` only for a dependency the user stated, or a tentative one th
 approved — otherwise leave it to `gh-issue-planner`. Then hand off:
 
 > Epic #<e>（子 Issue: #<n1>, #<n2>）を起票しました。子 Issue をそれぞれ `gh-issue-planner` で計画してから、`gh-batch-runner` に Epic #<e> を渡してください。
+
+## From a requirements document
+
+The requirements document (`spec-interview` writes it) already holds what Steps 2–4 would
+otherwise draft: the features, the stage's scope, its done criteria, what is not built.
+This path turns **the current stage** of it into Issues — never every stage at once.
+
+### R1: Find the document and make sure it states requirements
+
+1. Take the file the user named; else the path the `## Project` section of `CLAUDE.md`
+   gives; else `docs/SPEC.md`. If none exists, say so and offer `/maruda:spec-interview`.
+2. **Stop if it is code-derived output of `spec-doc`** — a file that starts with a
+   `# Specification:` title followed by a `> Last Updated: … | Scope: …` line. It describes
+   what the code does, not what should be built; filing Issues from it would turn the
+   current code into requirements.
+3. Read the sections by meaning, not by heading. The stage comes from スコープ (PoC,
+   prototype, MVP, release). If the document names no stage, ask that **one** question;
+   if スコープ or 主な提供機能 is missing, stop and offer `/maruda:spec-interview`.
+
+### R2: Cut the current stage into chunks
+
+Take the features under 主な提供機能 that スコープ builds in this stage — nothing it
+lists as not built — and group them into **feature chunks**. Each chunk is one of:
+
+| Chunk | When | Filed as |
+|---|---|---|
+| **Epic + sub-issues** | Its parts ship together, and a person can check its acceptance criteria in one review | An Epic with `## 受入条件` (Step 6.5 c) and scoped children |
+| **Independent Issue** | It can ship as a single Issue | One scoped Issue (Step 6) — an Epic of one child is too small |
+| **Split further** | Its acceptance criteria could not be checked in one review, or it mixes features that ship apart | Two or more chunks |
+
+Then map the document onto each chunk:
+
+| Requirements document | Becomes |
+|---|---|
+| 完了条件 (done criteria) | the Epic's `## 受入条件`, and each child's 完了条件 |
+| スコープ — what is not built, 制約 | each child's 触らない範囲 and 設計方針 |
+| 未決定事項 (open decisions) | an Issue that makes the decision, or `blocked_by` on the chunk that depends on it |
+| the order the features need | `blocked_by` between chunks |
+
+Every child is drafted in the Step 3 format, and its Done conditions follow Step 3's rules
+(observable behaviour, never a means).
+
+### R3: Do not file what already exists
+
+A second run — after the document was revised, or the first run was cut short — must not
+file the same chunk twice. List the repository's Issues, open **and closed** (a closed
+Issue is a chunk already done, not one to file again):
+
+```bash
+gh issue list --state all --limit 500 --json number,title,state,labels,body
+```
+
+Compare each drafted chunk and child with them by meaning — the feature it covers, not
+the wording of the title. A match is not filed; show it in the list with the Issue it
+matches. An Epic that exists but lacks a child the document now calls for gets only the
+new child, attached to that Epic.
+
+### R4: Show everything once, then file
+
+Present the whole result in one message — every Epic with its `## 受入条件` and children,
+every independent Issue, every `blocked_by`, and every match from R3 marked
+`既存 #<n> — 起票しない` — and ask once. **Nothing is filed before that approval: no
+Issue, no sub-issue link, no `blocked_by`.** Edits are applied and the list shown again
+only when they are substantial.
+
+After approval, file in dependency order with Steps 5–6.5, then record each approved
+`blocked_by` link — the REST **integer id** of the blocker, with `-F`:
+
+```bash
+blocker_id=$(gh api repos/{owner}/{repo}/issues/<blocker-number> --jq .id)
+gh api -X POST repos/{owner}/{repo}/issues/<blocked-number>/dependencies/blocked_by -F issue_id="$blocker_id"
+```
+
+Add no other label —
+in particular, never a label that starts automated work (`ai:ready` or the like): a
+person adds that. Hand off with the list of what was filed and what was skipped.
 
 ## Key Principles
 
@@ -255,5 +345,8 @@ approved — otherwise leave it to `gh-issue-planner`. Then hand off:
   input cost at roughly the same 30 seconds as writing a rough Issue by hand.
 - **Never file without confirmation.** Consistent with `gh-issue-planner` and
   `report-to-issues`: no side effects before the user says yes.
+- **From a requirements document, only the current stage** — and only what is not already
+  an Issue. One list, one approval, then filing
+- **`## 受入条件` on a drafted Epic is read downstream.** Its heading and `- [ ]` form never change
 - **Stay in your lane.** No investigation, no plan, no code. Hand off to
   `gh-issue-planner`.
