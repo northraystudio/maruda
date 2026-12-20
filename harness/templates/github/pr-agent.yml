@@ -113,14 +113,19 @@ jobs:
           fi
           comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
+          # Every way out from here tags this Guide, so it is never a candidate
+          # for an overlapping run again — whether or not its ⚡ row changes.
+          patch() { jq -n --arg body "$1" '{body: $body}' \
+            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null; }
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
+            patch "$body"$'\n'"$tag"
             exit 0
           fi
           # "no" or an empty list when there are none.
           count=$(jq '.key_issues_to_review | if type == "array" then map(select(type == "object")) | length else 0 end' <<<"$REVIEW_JSON")
           if [[ "$body" == *"⚡"* ]]; then
-            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; exit 0; }
+            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; patch "$body"$'\n'"$tag"; exit 0; }
             text="今回の指摘は全部で $count 件（差分の行へのコメントを含む）"
           elif [[ "$count" -gt 0 ]]; then
             text="指摘 $count 件（差分の行へのコメントを参照）"
@@ -133,8 +138,7 @@ jobs:
           new=$(jq -r --arg row "$row" --arg text "$text" --arg tag "$tag" '.body | split("</table>")
             | if length == 1 then .[0] + "\n\n### ⚡ " + $text + "\n" + $tag
               else (.[:-1] | join("</table>")) + $row + "\n" + $tag + "\n</table>" + .[-1] end' <<<"$comment")
-          jq -n --arg body "$new" '{body: $body}' \
-            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null
+          patch "$new"
           echo "Reviewer Guide: ⚡ $text"
 
   slash-command:
@@ -195,14 +199,19 @@ jobs:
           fi
           comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
+          # Every way out from here tags this Guide, so it is never a candidate
+          # for an overlapping run again — whether or not its ⚡ row changes.
+          patch() { jq -n --arg body "$1" '{body: $body}' \
+            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null; }
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
+            patch "$body"$'\n'"$tag"
             exit 0
           fi
           # "no" or an empty list when there are none.
           count=$(jq '.key_issues_to_review | if type == "array" then map(select(type == "object")) | length else 0 end' <<<"$REVIEW_JSON")
           if [[ "$body" == *"⚡"* ]]; then
-            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; exit 0; }
+            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; patch "$body"$'\n'"$tag"; exit 0; }
             text="今回の指摘は全部で $count 件（差分の行へのコメントを含む）"
           elif [[ "$count" -gt 0 ]]; then
             text="指摘 $count 件（差分の行へのコメントを参照）"
@@ -215,8 +224,7 @@ jobs:
           new=$(jq -r --arg row "$row" --arg text "$text" --arg tag "$tag" '.body | split("</table>")
             | if length == 1 then .[0] + "\n\n### ⚡ " + $text + "\n" + $tag
               else (.[:-1] | join("</table>")) + $row + "\n" + $tag + "\n</table>" + .[-1] end' <<<"$comment")
-          jq -n --arg body "$new" '{body: $body}' \
-            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null
+          patch "$new"
           echo "Reviewer Guide: ⚡ $text"
 
   label-review:
@@ -284,14 +292,19 @@ jobs:
           fi
           comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
+          # Every way out from here tags this Guide, so it is never a candidate
+          # for an overlapping run again — whether or not its ⚡ row changes.
+          patch() { jq -n --arg body "$1" '{body: $body}' \
+            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null; }
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
+            patch "$body"$'\n'"$tag"
             exit 0
           fi
           # "no" or an empty list when there are none.
           count=$(jq '.key_issues_to_review | if type == "array" then map(select(type == "object")) | length else 0 end' <<<"$REVIEW_JSON")
           if [[ "$body" == *"⚡"* ]]; then
-            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; exit 0; }
+            [[ "$count" -gt 0 ]] || { echo "⚡ row present, no findings."; patch "$body"$'\n'"$tag"; exit 0; }
             text="今回の指摘は全部で $count 件（差分の行へのコメントを含む）"
           elif [[ "$count" -gt 0 ]]; then
             text="指摘 $count 件（差分の行へのコメントを参照）"
@@ -304,6 +317,5 @@ jobs:
           new=$(jq -r --arg row "$row" --arg text "$text" --arg tag "$tag" '.body | split("</table>")
             | if length == 1 then .[0] + "\n\n### ⚡ " + $text + "\n" + $tag
               else (.[:-1] | join("</table>")) + $row + "\n" + $tag + "\n</table>" + .[-1] end' <<<"$comment")
-          jq -n --arg body "$new" '{body: $body}' \
-            | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -r .id <<<"$comment")" --input - >/dev/null
+          patch "$new"
           echo "Reviewer Guide: ⚡ $text"
