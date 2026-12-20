@@ -4,6 +4,11 @@
 # both the auto-review and the slash-command path.
 # Written for pr-agent 0.51.0 (the image pinned in pr-agent.yml). Every key:
 # https://github.com/qodo-ai/pr-agent/blob/v0.51.0/pr_agent/settings/configuration.toml
+#
+# pr-agent reads this file from the DEFAULT BRANCH, not from the PR's branch.
+# A change to it takes effect only after it is merged: the PR that adds this
+# file runs with pr-agent's defaults (auto_describe on — its body may be
+# rewritten), and a PR that changes a setting still runs with the old one.
 
 [config]
 # Bare model key (no "openai/" prefix) so pr-agent's built-in token limit for
@@ -22,6 +27,10 @@ pr_actions = ["opened", "reopened", "ready_for_review"]
 # On every push (synchronize): re-run only /review. Bot and merge commits are
 # skipped by pr-agent itself. Listing "synchronize" in pr_actions instead would
 # re-run /describe on every push too.
+# Setting this to false? Also remove "synchronize" from the pull_request types
+# in pr-agent.yml. Otherwise a push right after opening cancels the opening
+# review (same concurrency group, cancel-in-progress), the push's own run does
+# nothing, and the PR is never reviewed.
 handle_push_trigger = true
 push_commands = ["/review"]
 # The review as JSON in the step output "review" (pr-agent's default, set

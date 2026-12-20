@@ -90,6 +90,12 @@ less install.sh && bash install.sh --langs go
   結果の見方：実行のたびに **PR Reviewer Guide** のコメントが新しく投稿され、
   その ⚡ の欄で指摘のあり・なしがわかる（「No major issues detected」か件数）。
   指摘の中身は、**Files changed** の差分の行への github-actions[bot] のコメントで読む
+- **設定が効く時期。** pr-agent は `.pr_agent.toml` を既定のブランチから読む。そのため、
+  このファイルを足す PR 自身は pr-agent の既定値で動き（`auto_describe` が有効なので本文が
+  書き換わることがある）、設定の変更はマージした後に効く。`handle_push_trigger` を `false` に
+  するときは、ワークフローの `types` から `synchronize` も外す。外さないと、PR を開いた直後の
+  push で、その PR の唯一のレビューが取り消される。ブランチ保護で会話の解決を必須にしている
+  場合は、PR Agent が差分の行に付けたコメントを解決しないとマージできない。
 - **ラベルで頼むレビュー。** PR に `ai:pr-review` ラベルを付けると、その PR で `/review` が1回動く。review だけで、describe は動かない。
   ブランチは問わない。ラベルは付いたまま残るので、もう一度動かすときは外して付け直すか、
   `/review` とコメントする。`--pr-agent` は、`gh` が対象リポジトリに届くときにこのラベルを
