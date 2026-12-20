@@ -38,7 +38,8 @@ themselves — capturing intent cheaply is the whole point. If the input is a si
 that is fine.
 
 If the input is a requirements document — a file the user names, or "from the spec" with
-no file — follow *From a requirements document* below instead of Steps 2–4.
+no file — follow *From a requirements document* below instead of Steps 2.5–4. Step 2 still
+gives each Issue it files its type label.
 
 If repository context is unclear, establish it:
 
@@ -207,8 +208,8 @@ Report the created Issue number and URL back to the user, and offer the handoff:
 
 **c — Epic + sub-issues.** Create each child as in Step 6 (scoped-issue marker and all),
 then the Epic. The Epic uses the same label and title as `gh-batch-runner` Step 1, but a
-marker of its own: it holds the overall goal and the member list only — the Done
-conditions live in the children.
+marker of its own: it holds the overall goal, its `## 受入条件` and the member list — each
+Issue's Done conditions live in the children.
 
 ```bash
 gh issue create --title "Epic: <what ships together>" --label epic --body "$(cat <<'EOF'
@@ -291,6 +292,11 @@ Then map the document onto each chunk:
 | 未決定事項 (open decisions) | an Issue that makes the decision, or `blocked_by` on the chunk that depends on it |
 | the order the features need | `blocked_by` between chunks |
 
+`blocked_by` on an Epic records the order for people and for a downstream orchestrator;
+no maruda skill enforces it — `gh-batch-runner` orders the children *inside* one Epic. When
+a child of one chunk cannot start before another chunk lands, record `blocked_by` on that
+child as well.
+
 Every child is drafted in the Step 3 format, and its Done conditions follow Step 3's rules
 (observable behaviour, never a means).
 
@@ -301,13 +307,19 @@ file the same chunk twice. List the repository's Issues, open **and closed** (a 
 Issue is a chunk already done, not one to file again):
 
 ```bash
-gh issue list --state all --limit 500 --json number,title,state,labels,body
+gh issue list --state all --limit 1000 --json number,title,state,labels,body
 ```
+
+The list is newest first and stops at the limit without saying so. If it returns exactly
+as many Issues as the limit, the oldest are missing — raise the limit and list again until
+it returns fewer; never compare against a list that may be cut short.
 
 Compare each drafted chunk and child with them by meaning — the feature it covers, not
 the wording of the title. A match is not filed; show it in the list with the Issue it
-matches. An Epic that exists but lacks a child the document now calls for gets only the
-new child, attached to that Epic.
+matches. An **open** Epic that lacks a child the document now calls for gets only the new
+child, attached to that Epic — and, when the Epic's `## 受入条件` does not cover it, the
+items to add, shown in the same list. A **closed** Epic has shipped: what the document now
+adds to it is a new chunk (a new Epic or an Issue), never a child of the closed one.
 
 ### R4: Show everything once, then file
 
@@ -325,7 +337,7 @@ blocker_id=$(gh api repos/{owner}/{repo}/issues/<blocker-number> --jq .id)
 gh api -X POST repos/{owner}/{repo}/issues/<blocked-number>/dependencies/blocked_by -F issue_id="$blocker_id"
 ```
 
-Add no other label —
+Label each Issue with its Step 2 type (`epic` for an Epic) and add no other label —
 in particular, never a label that starts automated work (`ai:ready` or the like): a
 person adds that. Hand off with the list of what was filed and what was skipped.
 

@@ -736,7 +736,7 @@ epic_template() { # the body of the drafter's Epic heredoc, from `--label epic` 
   awk '/gh issue create --title "Epic: .*--label epic/{on=1} on{print} on&&/<!-- gh-issue-drafter:epic -->/{exit}' "$1"
 }
 check "drafter: Epic template has the ## 受入条件 heading" "epic_template '$DR_SKILL' | grep -qx '## 受入条件'"
-check "drafter: 受入条件 items are - [ ] lines" "epic_template '$DR_SKILL' | awk '/^## 受入条件\$/{f=1;next} f&&/^## /{exit} f&&/^- \\[ \\] /{n++} END{exit !(n>=1)}'"
+check "drafter: 受入条件 items are all - [ ] lines" "epic_template '$DR_SKILL' | awk '/^## 受入条件\$/{f=1;next} f&&/^## /{exit} f&&/^- /{n++; if (\$0 !~ /^- \\[ \\] /) bad++} END{exit !(n>=1 && bad==0)}'"
 check "drafter: 受入条件 comes before 子 Issue" "epic_template '$DR_SKILL' | grep -nE '^## (受入条件|子 Issue)\$' | cut -d: -f2 | paste -sd, - | grep -qx '## 受入条件,## 子 Issue'"
 check "drafter: 受入条件 is stated as a contract read downstream" "grep -qF '**\`## 受入条件\` is a contract, not decoration.**' '$DR_SKILL' && grep -qF 'never rename or reformat' '$DR_SKILL'"
 check "drafter: both markers kept" "grep -qF '<!-- gh-issue-drafter:epic -->' '$DR_SKILL' && grep -qF '<!-- gh-issue-drafter:scoped-issue -->' '$DR_SKILL'"
@@ -745,6 +745,8 @@ check "drafter: only the current stage is filed" "grep -qF 'This path turns **th
 check "drafter: nothing filed before the one approval" "grep -qF 'Nothing is filed before that approval: no' '$DR_SKILL'"
 check "drafter: duplicates checked against open and closed Issues" "grep -qF 'gh issue list --state all' '$DR_SKILL' && grep -qF '既存 #<n> — 起票しない' '$DR_SKILL'"
 check "drafter: never adds ai:ready, has no unattended mode" "grep -qF 'never a label that starts automated work' '$DR_SKILL' && ! grep -qE -- '--unattended|^## Unattended' '$DR_SKILL'"
+check "drafter: a duplicate check never trusts a list cut at the limit" "grep -qF 'never compare against a list that may be cut short' '$DR_SKILL'"
+check "drafter: a closed Epic gets no new child" "grep -qF 'never a child of the closed one' '$DR_SKILL'"
 check "drafter: an Epic of one child is an Issue" "grep -qF 'an Epic of one child is too small' '$DR_SKILL'"
 
 # ── 9. Arg validation ────────────────────────
