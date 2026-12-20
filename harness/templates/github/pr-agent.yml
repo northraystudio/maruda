@@ -34,8 +34,11 @@ on:
 # in-flight review (or each other), so each event path gets its own group.
 # A label event gets a group of its own per label name and cancels nothing:
 # adding any label to a PR must not cancel its in-flight auto review.
+# Each slash-command run gets a group of its own (run_id): GitHub keeps only one
+# pending run per group, so a shared group would let a second command replace
+# a first one still waiting, and the first would never run.
 concurrency:
-  group: pr-agent-${{ github.event_name }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: pr-agent-${{ github.event_name }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}-${{ github.event.pull_request.number || github.event.issue.number }}${{ github.event_name == 'issue_comment' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 # Least privilege: pr-agent reads the diff via the API (no checkout) and posts
@@ -82,7 +85,10 @@ jobs:
       # "findings elsewhere". This step puts the ⚡ row back. It counts the
       # findings from the step output "review" (github_action_config.enable_output
       # in .pr_agent.toml), which pr-agent writes before moving any of them
-      # inline, and edits only the Reviewer Guide this run posted.
+      # inline, and edits only the Reviewer Guide this run posted: the one Guide
+      # posted since this run started that has no ⚡ note yet. pr-agent does not
+      # report the comment it posted, so when runs overlap and two such Guides
+      # exist, it cannot tell which is its own and edits neither.
       - name: Keep the ⚡ row in the Reviewer Guide
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -94,14 +100,19 @@ jobs:
         run: |
           set -euo pipefail
           tag='<!-- maruda:pr-agent-findings -->'
-          comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
-            | jq -s --arg since "$STARTED_AT" '[.[][] | select(.user.login == "github-actions[bot]"
+          guides=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
+            | jq -s -c --arg since "$STARTED_AT" --arg tag "$tag" '[.[][] | select(.user.login == "github-actions[bot]"
                 and .created_at >= $since
-                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide")))]
-              | last // empty')
-          if [[ -z "$comment" ]]; then echo "No Reviewer Guide posted by this run."; exit 0; fi
+                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide"))
+                and (.body | contains($tag) | not))]')
+          n=$(jq length <<<"$guides")
+          if [[ "$n" -eq 0 ]]; then echo "No Reviewer Guide to note from this run."; exit 0; fi
+          if [[ "$n" -gt 1 ]]; then
+            echo "::warning::$n Reviewer Guides were posted while this run was going (overlapping runs); cannot tell which is this run's, so the ⚡ row is left as is."
+            exit 0
+          fi
+          comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
-          if [[ "$body" == *"$tag"* ]]; then echo "Already noted."; exit 0; fi
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
             exit 0
@@ -156,7 +167,10 @@ jobs:
       # "findings elsewhere". This step puts the ⚡ row back. It counts the
       # findings from the step output "review" (github_action_config.enable_output
       # in .pr_agent.toml), which pr-agent writes before moving any of them
-      # inline, and edits only the Reviewer Guide this run posted.
+      # inline, and edits only the Reviewer Guide this run posted: the one Guide
+      # posted since this run started that has no ⚡ note yet. pr-agent does not
+      # report the comment it posted, so when runs overlap and two such Guides
+      # exist, it cannot tell which is its own and edits neither.
       - name: Keep the ⚡ row in the Reviewer Guide
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -168,14 +182,19 @@ jobs:
         run: |
           set -euo pipefail
           tag='<!-- maruda:pr-agent-findings -->'
-          comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
-            | jq -s --arg since "$STARTED_AT" '[.[][] | select(.user.login == "github-actions[bot]"
+          guides=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
+            | jq -s -c --arg since "$STARTED_AT" --arg tag "$tag" '[.[][] | select(.user.login == "github-actions[bot]"
                 and .created_at >= $since
-                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide")))]
-              | last // empty')
-          if [[ -z "$comment" ]]; then echo "No Reviewer Guide posted by this run."; exit 0; fi
+                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide"))
+                and (.body | contains($tag) | not))]')
+          n=$(jq length <<<"$guides")
+          if [[ "$n" -eq 0 ]]; then echo "No Reviewer Guide to note from this run."; exit 0; fi
+          if [[ "$n" -gt 1 ]]; then
+            echo "::warning::$n Reviewer Guides were posted while this run was going (overlapping runs); cannot tell which is this run's, so the ⚡ row is left as is."
+            exit 0
+          fi
+          comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
-          if [[ "$body" == *"$tag"* ]]; then echo "Already noted."; exit 0; fi
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
             exit 0
@@ -237,7 +256,10 @@ jobs:
       # "findings elsewhere". This step puts the ⚡ row back. It counts the
       # findings from the step output "review" (github_action_config.enable_output
       # in .pr_agent.toml), which pr-agent writes before moving any of them
-      # inline, and edits only the Reviewer Guide this run posted.
+      # inline, and edits only the Reviewer Guide this run posted: the one Guide
+      # posted since this run started that has no ⚡ note yet. pr-agent does not
+      # report the comment it posted, so when runs overlap and two such Guides
+      # exist, it cannot tell which is its own and edits neither.
       - name: Keep the ⚡ row in the Reviewer Guide
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -249,14 +271,19 @@ jobs:
         run: |
           set -euo pipefail
           tag='<!-- maruda:pr-agent-findings -->'
-          comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
-            | jq -s --arg since "$STARTED_AT" '[.[][] | select(.user.login == "github-actions[bot]"
+          guides=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100&since=$STARTED_AT" \
+            | jq -s -c --arg since "$STARTED_AT" --arg tag "$tag" '[.[][] | select(.user.login == "github-actions[bot]"
                 and .created_at >= $since
-                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide")))]
-              | last // empty')
-          if [[ -z "$comment" ]]; then echo "No Reviewer Guide posted by this run."; exit 0; fi
+                and (.body | contains("<!-- pr-agent:review:full -->") or contains("PR Reviewer Guide"))
+                and (.body | contains($tag) | not))]')
+          n=$(jq length <<<"$guides")
+          if [[ "$n" -eq 0 ]]; then echo "No Reviewer Guide to note from this run."; exit 0; fi
+          if [[ "$n" -gt 1 ]]; then
+            echo "::warning::$n Reviewer Guides were posted while this run was going (overlapping runs); cannot tell which is this run's, so the ⚡ row is left as is."
+            exit 0
+          fi
+          comment=$(jq -c '.[0]' <<<"$guides")
           body=$(jq -r .body <<<"$comment")
-          if [[ "$body" == *"$tag"* ]]; then echo "Already noted."; exit 0; fi
           if [[ -z "$REVIEW_JSON" ]]; then
             echo "::warning::pr-agent wrote no review output (github_action_config.enable_output); the ⚡ row is left as is."
             exit 0
