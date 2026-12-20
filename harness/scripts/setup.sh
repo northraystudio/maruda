@@ -882,6 +882,8 @@ fi
 pr_agent_checklist_items() {
   echo "- [ ] PR Agent: add the repository secret \`OPENAI_KEY\` (Settings → Secrets and variables → Actions) — until set, the \`PR Agent\` workflow fails on every PR (advisory only, never a required check)"
   echo "- [ ] PR Agent: review \`.pr_agent.toml\` — \`auto_describe\` rewrites the PR body on open; pushes re-run only \`/review\`"
+  echo "- [ ] PR Agent: \`.pr_agent.toml\` is read from the default branch — the PR that adds it runs with pr-agent's defaults (its body may be rewritten), and a settings change takes effect only after merge"
+  echo "- [ ] PR Agent: if branch protection requires conversation resolution, PR Agent's comments on the diff lines are unresolved threads — resolve them, or the merge is blocked"
   if [[ "$PRLABEL_OK" == "1" ]]; then
     echo "- [x] PR Agent: the label \`ai:pr-review\` is in the repository ($ST_PRLABEL) — adding it to a PR runs \`/review\` once (no describe), on any branch; PRs from \`office/\` branches are never reviewed automatically"
   else

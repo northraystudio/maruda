@@ -97,6 +97,14 @@ With `--pr-agent`:
   its ⚡ row says whether there are findings — "No major issues detected", or
   a count. The findings themselves are the github-actions[bot] comments on the
   diff lines under **Files changed**
+- **When settings take effect.** pr-agent reads `.pr_agent.toml` from the
+  default branch: the PR that adds it runs with pr-agent's defaults
+  (`auto_describe` on, so its body may be rewritten), and a settings change
+  applies only after merge. Turning `handle_push_trigger` off? Remove
+  `synchronize` from the workflow's `types` too, or a push right after opening
+  cancels the only review the PR gets. If branch protection requires
+  conversation resolution, PR Agent's comments on the diff lines must be
+  resolved before the merge.
 - **Review on demand with a label.** Adding the label `ai:pr-review` runs
   `/review` on that PR — review only, never
   describe — on any branch. The label stays on the PR; to run it again, remove
