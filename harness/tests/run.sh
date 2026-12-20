@@ -50,6 +50,25 @@ check "full: go + ts rules installed"           "[[ -f '$WORK/full/.claude/rules
 check "full: ci.yml has no paths filter"            "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/ci.yml'"
 check "full: security-scan.yml has no paths filter" "! grep -qE '^[[:space:]]+paths(-ignore)?:' '$WORK/full/.github/workflows/security-scan.yml'"
 check "full: ci.yml has no unrendered placeholder"  "! grep -qE '(^|[^\$])\{\{[A-Z_]+\}\}' '$WORK/full/.github/workflows/ci.yml'"
+# #102: a gate's result is read from what ran, never from a job that only looks green.
+GCI="$WORK/full/.github/workflows/ci.yml"; GSCAN="$WORK/full/.github/workflows/security-scan.yml"
+check "gate: ci.yml has no continue-on-error"       "! grep -q 'continue-on-error' '$GCI'"
+check "gate: no '|| true' in the gate workflows"    "! grep -qF '|| true' '$GCI' && ! grep -qF '|| true' '$GSCAN'"
+check "gate: no job-level if: in the gate workflows" "! grep -qE '^    if:' '$GCI' && ! grep -qE '^    if:' '$GSCAN'"
+check "gate: the continue-on-error step is Trivy's" "awk '/^      - /{s=\$0} /continue-on-error: true/{print s}' '$GSCAN' | grep -qx '      - name: Run Trivy FS scan' && grep -q '^        id: trivy$' '$GSCAN'"
+check "gate: Trivy's outcome is reported always"    "grep -A3 'name: Report the Trivy result' '$GSCAN' | grep -q 'if: always()' && grep -qF 'steps.trivy.outcome' '$GSCAN'"
+awk '/name: Report the Trivy result/{f=1} f&&/^        run: \|$/{on=1;next} on&&!/^          /{exit} on{sub(/^          /,""); print}' "$GSCAN" >"$WORK/trivy-report.sh"
+for o in success failure skipped; do
+  : >"$WORK/trivy-$o.summary"
+  OUTCOME=$o SHA=abc1234 GITHUB_STEP_SUMMARY="$WORK/trivy-$o.summary" bash "$WORK/trivy-report.sh" >"$WORK/trivy-$o.out" 2>&1 || true
+done
+check "gate: Trivy pass is summarised, no warning"  "grep -qx 'Trivy: success @ abc1234 (advisory: continue-on-error)' '$WORK/trivy-success.summary' && ! grep -q '::warning::' '$WORK/trivy-success.out'"
+check "gate: Trivy failure warns with the SHA"      "grep -qx 'Trivy: failure @ abc1234 (advisory: continue-on-error)' '$WORK/trivy-failure.summary' && grep -q '::warning::Trivy did not pass (failure) @ abc1234' '$WORK/trivy-failure.out'"
+check "gate: Trivy not run is not a pass"           "grep -q '::warning::Trivy did not pass (skipped)' '$WORK/trivy-skipped.out'"
+RES="$ROOT/skills/gh-issue-resolver/SKILL.md"; BAT="$ROOT/skills/gh-batch-runner/SKILL.md"
+check "gate: resolver lines carry command, exit, SHA" "grep -qF 'Tests: \`<command>\` — exit <n> @ <sha7>' '$RES' && grep -qF 'Tests: \`npm test\` — exit 0 @ 3f2a9c1' '$RES'"
+check "gate: resolver says not run is never a pass" "grep -qF 'not run — <reason>' '$RES' && grep -q 'never counted as a' '$RES' && ! grep -qF 'Full test suite: pass' '$RES' && ! grep -qE 'Tests: pass( |$)' '$RES'"
+check "gate: batch-runner lines carry command, exit, SHA" "grep -qF 'Tests: \`<command>\` — exit <n> @ <sha7>' '$BAT' && grep -qF 'not run — <reason>' '$BAT' && ! grep -qE 'Tests: pass( |$)' '$BAT'"
 
 # ── Language-variant CI jobs ─────────────────
 mkdir -p "$WORK/jsonly" "$WORK/pyonly"

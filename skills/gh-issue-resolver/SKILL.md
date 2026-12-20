@@ -89,6 +89,11 @@ Apply the changes defined in the agreed plan inside the worktree directory. Foll
 
 If tests fail, diagnose and fix before proceeding. Do not skip failing tests.
 
+Record each check as you run it: the exact command, its exit code, and the commit it ran
+on (`git rev-parse --short HEAD`). That is what the `## Verification` lines carry (Step 7,
+8.5). A check that did not run is written `not run — <reason>` and is never counted as a
+pass; "the tests pass" without a command and an exit code is not a result.
+
 **If the change is data-related** (see the trigger list in Step 8.1), also run
 `data-validation` here — inside the worktree, with `<base-ref>` as the baseline, while
 attribution is cheapest. When the base side has to be read from a checkout, use a temporary
@@ -212,10 +217,14 @@ Closes #<id>
 - [ ] Manual verification completed
 
 ## Verification
+- Tests: `<command>` — exit <n> @ <sha7>      ← one line per check command; `not run — <reason>` if it did not run
 - gh-pr-reviewer: <PASS | FAIL → PASS (n Important fixed)> — nit <n>, pre-existing <n><, read not independent>
 EOF
 )"
 ```
+
+These lines are a record of what was run locally; the evidence is the PR's own CI run,
+which shows the commit, the commands and their exit codes.
 
 When the review's `HUMAN-REVIEW` line is not `none`, put this directly under `## Summary`,
 before anything else, with the review's own categories and reasons:
@@ -373,7 +382,8 @@ same one. If the review was re-run in 8.4, replace its line and the human-read b
 
 ```markdown
 ## Verification
-- Full test suite: pass
+- Tests: `npm test` — exit 0 @ 3f2a9c1
+- Lint: not run — no lint command in CLAUDE.md
 - gh-pr-reviewer: FAIL → PASS (1 Important fixed: R-02) — nit 2, pre-existing 1
 - data-validation: FAIL → PASS (2 regressions fixed: D-01, D-03)
 - vulnerability-scan: not triggered
@@ -424,7 +434,7 @@ not open one.
 
 ```
 ✅ Implementation complete and verified for Issue #<id>.
-   Tests: pass | data-validation: PASS | 2 regressions fixed during verification
+   Tests: `npm test` — exit 0 @ 3f2a9c1 | data-validation: PASS | 2 regressions fixed during verification
 ```
 
 This closes the improvement cycle loop — and closes it with the fix already applied, not with
