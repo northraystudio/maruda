@@ -481,6 +481,57 @@ FAKE_GH_PAYLOAD="$PAP/payload.json" PATH="$PAP/bin:$PATH" \
 check "pr-agent: --protect payload captured"   "[[ -s '$PAP/payload.json' ]] && grep -q 'protection: applied' '$WORK/pragent-protect.out'"
 check "pr-agent: never a required check"       "! grep -q 'PR Agent' '$PAP/payload.json' && grep -q 'SAST (Semgrep)' '$PAP/payload.json'"
 
+# --pr-agent creates the ai:pr-review label when gh reaches the repository (#120): a fake gh
+# logs every call; FAKE_LABEL=exists|absent|denied decides what the label API answers.
+PL="$WORK/pragent-label"; mkdir -p "$PL/bin"
+cat >"$PL/bin/gh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >>"$FAKE_GH_LOG"
+case "$*" in
+  "repo view --json nameWithOwner -q .nameWithOwner") [[ "$FAKE_LABEL" == "unauth" ]] && exit 1; echo "acme/demo" ;;
+  "api repos/acme/demo/labels/ai%3Apr-review")
+    case "$FAKE_LABEL" in
+      exists) ;;
+      error) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
+      *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    esac ;;
+  "label create "*)
+    case "$FAKE_LABEL" in
+      denied) echo "HTTP 403: Resource not accessible by integration" >&2; exit 1 ;;
+      race) echo "label with name \"ai:pr-review\" already exists; use \`--force\` to update its color and description" >&2; exit 1 ;;
+    esac ;;
+  *) exit 0 ;;
+esac
+GH
+chmod +x "$PL/bin/gh"
+pl_run() { # $1 case name, $2 FAKE_LABEL, $3 remote (yes|no), rest: setup flags
+  local name="$1" label="$2" remote="$3"; shift 3
+  mkdir -p "$PL/$name" && (cd "$PL/$name" && git init -q && { [[ "$remote" == "yes" ]] && git remote add origin https://example.invalid/acme/demo.git || true; })
+  : >"$PL/$name.log"
+  local rc=0
+  FAKE_GH_LOG="$PL/$name.log" FAKE_LABEL="$label" PATH="$PL/bin:$PATH" \
+    bash "$SETUP" --target "$PL/$name" --langs go "$@" >"$PL/$name.out" 2>&1 || rc=$?
+  echo "$rc" >"$PL/$name.rc"
+}
+pl_run absent absent yes --pr-agent
+pl_run exists exists yes --pr-agent
+pl_run denied denied yes --pr-agent
+pl_run noremote absent no --pr-agent
+pl_run off absent yes
+pl_run error error yes --pr-agent
+pl_run race race yes --pr-agent
+pl_run unauth unauth yes --pr-agent
+check "pr-agent label: created when absent" "grep -qx 'label create ai:pr-review --repo acme/demo --color 5319e7 --description Run PR Agent /review once (review only, no describe)' '$PL/absent.log' && grep -q 'label ai:pr-review: created' '$PL/absent.out'"
+check "pr-agent label: checklist ticked when created" "grep -qF -- '- [x] PR Agent: the label \`ai:pr-review\` is in the repository (created)' '$PL/absent/docs/harness-checklist.md'"
+check "pr-agent label: left alone when it exists" "! grep -q '^label create' '$PL/exists.log' && grep -q 'label ai:pr-review: exists' '$PL/exists.out'"
+check "pr-agent label: a failed create does not fail setup" "[[ \$(cat '$PL/denied.rc') == 0 ]] && grep -q 'label ai:pr-review: FAILED' '$PL/denied.out' && grep -qF \"gh label create 'ai:pr-review'\" '$PL/denied.out'"
+check "pr-agent label: checklist left open when not created" "grep -qF -- '- [ ] PR Agent: create the label \`ai:pr-review\` (FAILED' '$PL/denied/docs/harness-checklist.md'"
+check "pr-agent label: no remote, no label call" "! grep -q 'labels\\|label create' '$PL/noremote.log' && grep -q 'label ai:pr-review: not created (no git remote yet)' '$PL/noremote.out'"
+check "pr-agent label: a read error is unknown, never a create" "! grep -q '^label create' '$PL/error.log' && grep -q 'label ai:pr-review: unknown (cannot read the labels of acme/demo: gh: Server Error (HTTP 502))' '$PL/error.out'"
+check "pr-agent label: 'already exists' on create counts as exists" "grep -q 'label ai:pr-review: exists' '$PL/race.out' && grep -qF -- '- [x] PR Agent' '$PL/race/docs/harness-checklist.md'"
+check "pr-agent label: gh not authenticated is reported, not fatal" "[[ \$(cat '$PL/unauth.rc') == 0 ]] && ! grep -q 'labels\\|label create' '$PL/unauth.log' && grep -q 'label ai:pr-review: not created (gh cannot resolve the repository' '$PL/unauth.out'"
+check "pr-agent label: nothing without --pr-agent" "! grep -q 'labels\\|label create' '$PL/off.log' && [[ \$(cat '$PL/off.rc') == 0 ]]"
+
 # ── Supply chain: every action is SHA-pinned ──
 # A tag can be repointed at any commit, so a tag reference does not pin
 # anything. Run last, so every target generated above is covered.

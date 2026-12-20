@@ -90,10 +90,11 @@ less install.sh && bash install.sh --langs go
   結果の見方：実行のたびに **PR Reviewer Guide** のコメントが新しく投稿され、
   その ⚡ の欄で指摘のあり・なしがわかる（「No major issues detected」か件数）。
   指摘の中身は、**Files changed** の差分の行への github-actions[bot] のコメントで読む
-- **ラベルで頼むレビュー。** PR に `ai:pr-review` ラベル（リポジトリに一度作っておく）
-  を付けると、その PR で `/review` が1回動く。review だけで、describe は動かない。
+- **ラベルで頼むレビュー。** PR に `ai:pr-review` ラベルを付けると、その PR で `/review` が1回動く。review だけで、describe は動かない。
   ブランチは問わない。ラベルは付いたまま残るので、もう一度動かすときは外して付け直すか、
-  `/review` とコメントする。
+  `/review` とコメントする。`--pr-agent` は、`gh` が対象リポジトリに届くときにこのラベルを
+  作る（既にあれば何も変えない）。作れなかったときは、`pr-agent:` の行とチェックリストに理由と、
+  一度だけ実行する `gh label create` のコマンドが出る。
 - **maruda-office (coming soon) と併用するとき。** `office/` で始まるブランチの PR は
   自動レビューしない。maruda-office はその PR の本文に、判断・レビュー・検証の記録を
   自分で書く。`auto_describe` が PR を開いた時点で本文を書き換えると、それが失われるため。
