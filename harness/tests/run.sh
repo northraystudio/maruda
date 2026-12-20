@@ -67,6 +67,7 @@ check "gate: Trivy failure warns with the SHA"      "grep -qx 'Trivy: failure @ 
 check "gate: Trivy not run is not a pass"           "grep -q '::warning::Trivy did not pass (skipped)' '$WORK/trivy-skipped.out'"
 RES="$ROOT/skills/gh-issue-resolver/SKILL.md"; BAT="$ROOT/skills/gh-batch-runner/SKILL.md"
 check "gate: resolver lines carry command, exit, SHA" "grep -qF 'Tests: \`<command>\` — exit <n> @ <sha7>' '$RES' && grep -qF 'Tests: \`npm test\` — exit 0 @ 3f2a9c1' '$RES'"
+check "gate: resolver SHA is the tested commit"      "grep -q 'take the SHA after that commit' '$RES' && grep -q 'The SHA must name the commit that was tested' '$RES'"
 check "gate: resolver says not run is never a pass" "grep -qF 'not run — <reason>' '$RES' && grep -q 'never counted as a' '$RES' && ! grep -qF 'Full test suite: pass' '$RES' && ! grep -qE 'Tests: pass( |$)' '$RES'"
 check "gate: batch-runner lines carry command, exit, SHA" "grep -qF 'Tests: \`<command>\` — exit <n> @ <sha7>' '$BAT' && grep -qF 'not run — <reason>' '$BAT' && ! grep -qE 'Tests: pass( |$)' '$BAT'"
 

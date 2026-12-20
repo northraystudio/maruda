@@ -90,8 +90,11 @@ Apply the changes defined in the agreed plan inside the worktree directory. Foll
 If tests fail, diagnose and fix before proceeding. Do not skip failing tests.
 
 Record each check as you run it: the exact command, its exit code, and the commit it ran
-on (`git rev-parse --short HEAD`). That is what the `## Verification` lines carry (Step 7,
-8.5). A check that did not run is written `not run — <reason>` and is never counted as a
+on. The work is committed only in Step 4.5, so take the SHA after that commit
+(`git rev-parse --short HEAD`), and run the check again if the tree changed after the run
+you are recording; after every later fix commit (8.4) the line is replaced by the new run.
+The SHA must name the commit that was tested. That is what the `## Verification` lines
+carry (Step 7, 8.5). A check that did not run is written `not run — <reason>` and is never counted as a
 pass; "the tests pass" without a command and an exit code is not a result.
 
 **If the change is data-related** (see the trigger list in Step 8.1), also run
