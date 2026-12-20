@@ -432,6 +432,50 @@ check "pr-agent: checklist has secret step"    "grep -q 'OPENAI_KEY' '$PA/docs/h
 check "pr-agent: push trigger off says drop synchronize" "grep -qF 'Also remove \"synchronize\" from the pull_request types' '$PA/.pr_agent.toml' && grep -qF 'handle_push_trigger = false, remove synchronize here too' '$PAW'"
 check "pr-agent: toml read from the default branch" "grep -qF 'pr-agent reads this file from the DEFAULT BRANCH' '$PA/.pr_agent.toml' && grep -qF 'is read from the default branch' '$PA/docs/harness-checklist.md'"
 check "pr-agent: conversation resolution noted" "grep -qF 'requires conversation resolution' '$PA/docs/harness-checklist.md'"
+# #124: a slash command never replaces another one still pending, and the ⚡ step never
+# edits a Guide another run posted.
+check "pr-agent: each slash-command run has its own group" "grep -qF \"format('-{0}', github.run_id)\" '$PAW' && grep -qF \"github.event_name == 'issue_comment' && format('-{0}', github.run_id)\" '$PAW'"
+check "pr-agent: auto reviews still supersede each other" "grep -qF \"cancel-in-progress: \\\${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}\" '$PAW'"
+pa_step() { # the ⚡ step's script of the n-th job ($2), dedented
+  awk -v want="$2" '/name: Keep the ⚡ row in the Reviewer Guide/{n++} n==want&&/^        run: \|$/{on=1;next} on{sub(/^          /,""); print} on&&/^echo "Reviewer Guide: ⚡/{exit}' "$1"
+}
+PG="$WORK/pa-guide"; mkdir -p "$PG/bin"; pa_step "$PAW" 1 >"$PG/step.sh"
+cat >"$PG/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "api --paginate "*) cat "$FAKE_COMMENTS" ;;
+  "api -X PATCH "*) echo "${4##*/} $(jq -r .body | grep -c 'maruda:pr-agent-findings')" >>"$FAKE_PATCHED" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$PG/bin/gh"
+pg_guide() { # id created_at tagged(yes|no|bolt: untagged, with a ⚡ row)
+  local b='PR Reviewer Guide <table><tr><td>x</td></tr></table>'; [[ "$3" == yes ]] && b="$b <!-- maruda:pr-agent-findings -->"
+  [[ "$3" == bolt ]] && b='PR Reviewer Guide <table><tr><td>⚡ No major issues detected</td></tr></table>'
+  jq -n --argjson id "$1" --arg at "$2" --arg b "$b" '{id:$id, created_at:$at, user:{login:"github-actions[bot]"}, body:$b}'
+}
+PG_ONE_FINDING='{"key_issues_to_review":[{"issue_header":"x"}]}'
+pg_run() { # case-name, then guides as "id at tagged" triples
+  local name="$1"; shift; local list=()
+  while [[ $# -gt 0 ]]; do list+=("$(pg_guide "$1" "$2" "$3")"); shift 3; done
+  printf '%s\n' "${list[@]}" | jq -s '.' >"$PG/$name.json"; : >"$PG/$name.patched"
+  FAKE_COMMENTS="$PG/$name.json" FAKE_PATCHED="$PG/$name.patched" PATH="$PG/bin:$PATH" \
+    GITHUB_REPOSITORY=acme/demo PR_NUMBER=7 STARTED_AT=2026-01-01T00:00:10Z \
+    REVIEW_JSON="${PG_REVIEW-$PG_ONE_FINDING}" \
+    bash "$PG/step.sh" >"$PG/$name.out" 2>&1 || true
+}
+pg_run one 9 2026-01-01T00:00:05Z no 11 2026-01-01T00:00:20Z no
+pg_run two 11 2026-01-01T00:00:20Z no 12 2026-01-01T00:00:21Z no
+pg_run noted 11 2026-01-01T00:00:20Z yes 12 2026-01-01T00:00:21Z no
+pg_run none 9 2026-01-01T00:00:05Z no
+PG_REVIEW='{"key_issues_to_review":[]}' pg_run quiet 11 2026-01-01T00:00:20Z bolt
+PG_REVIEW='' pg_run nooutput 11 2026-01-01T00:00:20Z no
+check "pr-agent ⚡: its one Guide is edited, an older one is not" "[[ \"\$(cat '$PG/one.patched')\" == '11 1' ]]"
+check "pr-agent ⚡: two candidate Guides — none edited, a warning" "[[ ! -s '$PG/two.patched' ]] && grep -q '::warning::2 Reviewer Guides' '$PG/two.out'"
+check "pr-agent ⚡: a Guide already noted is not a candidate" "[[ \"\$(cat '$PG/noted.patched')\" == '12 1' ]]"
+check "pr-agent ⚡: its Guide is tagged even with nothing to add" "[[ \"\$(cat '$PG/quiet.patched')\" == '11 1' ]] && grep -q 'no findings' '$PG/quiet.out'"
+check "pr-agent ⚡: its Guide is tagged when the review output is missing" "[[ \"\$(cat '$PG/nooutput.patched')\" == '11 1' ]] && grep -q 'wrote no review output' '$PG/nooutput.out'"
+check "pr-agent ⚡: no Guide since the run started — nothing edited" "[[ ! -s '$PG/none.patched' ]] && grep -q 'No Reviewer Guide to note' '$PG/none.out'"
 # #103: office/ PRs are not auto-reviewed (maruda-office writes their bodies);
 # the ai:pr-review label runs /review alone; a label never cancels a review.
 pa_job() { awk -v j="  $2:" '$0==j{f=1;print;next} f&&/^  [a-z-]+:$/{f=0} f' "$1"; }
