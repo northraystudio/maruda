@@ -190,8 +190,13 @@ credentials, network and write access. The contract is written out in each skill
   (more than three or independent Done conditions, mixed types, no usable Out
   of scope), it offers to keep one Issue, split into independent Issues, or
   file an Epic with sub-issues — the Epic only when the parts ship together,
-  which makes it the entry point to `gh-batch-runner`. The human-authored
-  counterpart to `report-to-issues`.
+  which makes it the entry point to `gh-batch-runner`. A drafted Epic carries a
+  `## 受入条件` checklist (`- [ ]` items) that a downstream orchestrator reads
+  for its acceptance review — the heading never changes. Given the requirements
+  document (`docs/SPEC.md`), it cuts the current stage's scope into feature
+  chunks — an Epic where the parts ship together, an Issue where one is enough —
+  skips what already exists as an Issue, and files them after one approval.
+  The human-authored counterpart to `report-to-issues`.
 - `gh-issue-planner` — Fetches a GitHub Issue via `gh` CLI, classifies it
   (bug/feature/refactor/docs), searches related code, runs the "check before
   building" ladder to decide how far to build, and presents a structured plan
@@ -255,6 +260,7 @@ Describe the task and the matching skill is applied:
 "Triage the sakuda findings" / "sakudaの検出を精査して"          → sakuda-triage (needs sakuda's MCP)
 "Turn this finding into a rule" / "ルール化して"                  → rule-proposer
 "Turn this into an issue" / "ざっくり書くのでIssueにして"          → gh-issue-drafter
+"File the epics from the spec" / "SPEC.mdからIssueを作って"        → gh-issue-drafter (reads docs/SPEC.md)
 "Plan issue #42" / "Issue #42の対応方針を立てて"                   → gh-issue-planner
 "Implement issue #42" / "Issue #42を実装して"                     → gh-issue-resolver (needs an agreed plan comment)
 "Review this diff" / "PRをレビューして" / "プラン通りか確認して"     → gh-pr-reviewer
