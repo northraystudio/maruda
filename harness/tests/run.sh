@@ -428,6 +428,10 @@ check "pr-agent: every job has a timeout"     "[[ \$(grep -c 'timeout-minutes:' 
 check "pr-agent: model lives in toml only"     "grep -q '^model = \"gpt-5.3-codex\"' '$PA/.pr_agent.toml' && ! grep -q 'config.model' '$PAW' && ! grep -q '^custom_model_max_tokens' '$PA/.pr_agent.toml'"
 check "pr-agent: pushes re-run /review only"   "grep -q '^handle_push_trigger = true' '$PA/.pr_agent.toml' && grep -q '^push_commands = \[\"/review\"\]' '$PA/.pr_agent.toml' && ! grep -q 'pr_actions = .*synchronize' '$PA/.pr_agent.toml'"
 check "pr-agent: checklist has secret step"    "grep -q 'OPENAI_KEY' '$PA/docs/harness-checklist.md'"
+# #123: three traps found downstream — said where a user meets them, the workflow unchanged.
+check "pr-agent: push trigger off says drop synchronize" "grep -qF 'Also remove \"synchronize\" from the pull_request types' '$PA/.pr_agent.toml' && grep -qF 'handle_push_trigger = false, remove synchronize here too' '$PAW'"
+check "pr-agent: toml read from the default branch" "grep -qF 'pr-agent reads this file from the DEFAULT BRANCH' '$PA/.pr_agent.toml' && grep -qF 'is read from the default branch' '$PA/docs/harness-checklist.md'"
+check "pr-agent: conversation resolution noted" "grep -qF 'requires conversation resolution' '$PA/docs/harness-checklist.md'"
 # #103: office/ PRs are not auto-reviewed (maruda-office writes their bodies);
 # the ai:pr-review label runs /review alone; a label never cancels a review.
 pa_job() { awk -v j="  $2:" '$0==j{f=1;print;next} f&&/^  [a-z-]+:$/{f=0} f' "$1"; }
