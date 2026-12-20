@@ -746,6 +746,7 @@ check "drafter: nothing filed before the one approval" "grep -qF 'Nothing is fil
 check "drafter: duplicates checked against open and closed Issues" "grep -qF 'gh issue list --state all' '$DR_SKILL' && grep -qF '既存 #<n> — 起票しない' '$DR_SKILL'"
 check "drafter: never adds ai:ready, has no unattended mode" "grep -qF 'never a label that starts automated work' '$DR_SKILL' && ! grep -qE -- '--unattended|^## Unattended' '$DR_SKILL'"
 check "drafter: a duplicate check never trusts a list cut at the limit" "grep -qF 'never compare against a list that may be cut short' '$DR_SKILL'"
+check "drafter: approved 受入条件 items are written to an existing Epic" "grep -qF 'append the approved \`- [ ]\` items to the end of its \`## 受入条件\` section' '$DR_SKILL' && grep -qF 'no edit to an existing Issue.**' '$DR_SKILL'"
 check "drafter: a closed Epic gets no new child" "grep -qF 'never a child of the closed one' '$DR_SKILL'"
 check "drafter: an Epic of one child is an Issue" "grep -qF 'an Epic of one child is too small' '$DR_SKILL'"
 

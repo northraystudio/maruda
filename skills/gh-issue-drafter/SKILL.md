@@ -326,10 +326,14 @@ adds to it is a new chunk (a new Epic or an Issue), never a child of the closed 
 Present the whole result in one message — every Epic with its `## 受入条件` and children,
 every independent Issue, every `blocked_by`, and every match from R3 marked
 `既存 #<n> — 起票しない` — and ask once. **Nothing is filed before that approval: no
-Issue, no sub-issue link, no `blocked_by`.** Edits are applied and the list shown again
+Issue, no sub-issue link, no `blocked_by`, no edit to an existing Issue.** Edits are applied and the list shown again
 only when they are substantial.
 
-After approval, file in dependency order with Steps 5–6.5, then record each approved
+After approval, file in dependency order with Steps 5–6.5. For an existing open Epic that
+gains a child, append the approved `- [ ]` items to the end of its `## 受入条件` section —
+heading and form unchanged, every other line of the body as it was — and write the body
+back (`gh issue view <epic> --json body --jq .body` to read it, `gh issue edit <epic>
+--body-file <file>` to write it). Then record each approved
 `blocked_by` link — the REST **integer id** of the blocker, with `-F`:
 
 ```bash
