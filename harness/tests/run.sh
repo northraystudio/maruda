@@ -114,7 +114,7 @@ for sk in gh-issue-resolver gh-batch-runner gh-pr-reviewer; do
   f="$ROOT/skills/$sk/SKILL.md"
   check "$sk: plan author's permission is looked up" "grep -qF 'gh api repos/{owner}/{repo}/collaborators/<login>/permission --jq .permission' '$f'"
   check "$sk: only admin/maintain/write count"        "grep -qF 'Only a commenter with write access counts.' '$f' && grep -qF '\`admin\`, \`maintain\` or \`write\`' '$f'"
-  check "$sk: author_association is ruled out"       "grep -qE 'never (fall back to |use )\\\`author_association\\\`|\\\`author_association\\\` is never used' '$f'"
+  check "$sk: author_association is ruled out"       "grep -qE 'never (fall back to |use ).author_association.|.author_association. is never used' '$f'"
   check "$sk: marked comments not kept are reported"  "grep -qF 'Report every marked comment that was not' '$f'"
 done
 check "flow: default is individual in CLAUDE.md" "grep -q 'Default flow for several Issues at once: \`individual\`' '$WORK/full/CLAUDE.md'"
