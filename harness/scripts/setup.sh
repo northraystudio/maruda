@@ -185,11 +185,13 @@ TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/maruda-setup.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 # An existing settings.json is merged, never replaced (except --force). If it is
-# not valid JSON, stop before anything is written: a half-installed harness with
-# hooks on disk but unregistered is worse than none.
+# not exactly one JSON object (broken JSON, two values in a row, an array, a string),
+# stop before anything is written: the merge reads it with `jq -s` and would silently
+# drop the hooks and settings, and a half-installed harness with hooks on disk but
+# unregistered is worse than none.
 SETTINGS="$TARGET/.claude/settings.json"
-if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && ! jq empty "$SETTINGS" >/dev/null 2>&1; then
-  echo "error: $SETTINGS is not valid JSON — nothing was written." >&2
+if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && ! jq -s -e 'length == 1 and (.[0] | type) == "object"' "$SETTINGS" >/dev/null 2>&1; then
+  echo "error: $SETTINGS is not valid JSON, or not exactly one JSON object — nothing was written." >&2
   echo "       Fix it (jq . \"$SETTINGS\" shows where it breaks) and run setup again," >&2
   echo "       or re-run with --force to replace it with the maruda template." >&2
   exit 1
