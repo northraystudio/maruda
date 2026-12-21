@@ -739,6 +739,22 @@ if command -v jq >/dev/null 2>&1; then
   check "settings.json: broken JSON — no hooks written" "[[ ! -e '$BJ/.claude/hooks' ]]"
   check "settings.json: --force still replaces a broken one" \
     "bash '$SETUP' --target '$BJ' --minimal --force >/dev/null 2>&1 && jq -e '.hooks' '$BJ/.claude/settings.json'"
+
+  # settings.json is rewritten in place (#145): its mode stays, a symlink stays a
+  # symlink and its target gets the new content. 0640 is neither mktemp's 0600 nor
+  # a umask default, so a replaced file cannot pass by accident.
+  mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+  PM="$WORK/sjmode"; mkdir -p "$PM/.claude"
+  printf '{}\n' >"$PM/.claude/settings.json"; chmod 640 "$PM/.claude/settings.json"
+  bash "$SETUP" --target "$PM" --minimal --plugin >/dev/null 2>&1
+  check "settings.json: rewritten, still has the new content (#145)" "jq -e '.enabledPlugins' '$PM/.claude/settings.json' >/dev/null"
+  check "settings.json: rewritten, mode kept at 640 (#145)" "[[ \"\$(mode_of '$PM/.claude/settings.json')\" == 640 ]]"
+  SL="$WORK/sjlink"; mkdir -p "$SL/.claude" "$WORK/sjlinkreal"
+  printf '{}\n' >"$WORK/sjlinkreal/settings.json"
+  ln -s "$WORK/sjlinkreal/settings.json" "$SL/.claude/settings.json"
+  bash "$SETUP" --target "$SL" --minimal --plugin >/dev/null 2>&1
+  check "settings.json: a symlink stays a symlink (#145)" "[[ -L '$SL/.claude/settings.json' ]]"
+  check "settings.json: the symlink's target gets the new content (#145)" "jq -e '.enabledPlugins and .hooks' '$WORK/sjlinkreal/settings.json' >/dev/null"
 fi
 
 # The installer leaves no temporary file behind, on success and on failure.

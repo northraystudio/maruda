@@ -244,13 +244,20 @@ ST_HOOKS="installed=$installed kept=$kept proposed=$proposed${DROPPED_HOOKS:+ (s
 # ── settings.json (create or merge hooks) ────
 # Replace $2 with $1 only when their JSON differs (key order ignored); otherwise
 # drop $1 and leave $2 byte-for-byte, so a re-run leaves no diff to commit.
-# Returns 0 when it wrote, 1 when nothing changed.
+# Returns 0 when it wrote, 1 when nothing changed. $2 is written in place, not
+# replaced: its mode stays as the user set it, and a symlink stays a symlink with
+# its target rewritten. The caller runs this inside `if`, where `set -e` does not
+# apply, so a failed write exits here rather than reporting success.
 write_json_if_changed() {
   if [[ -f "$2" && "$(jq -S . "$1")" == "$(jq -S . "$2")" ]]; then
     rm -f "$1"
     return 1
   fi
-  mv "$1" "$2"
+  if ! cat "$1" >"$2"; then
+    echo "error: could not write $2" >&2
+    exit 1
+  fi
+  rm -f "$1"
 }
 # The settings template must only register the hooks actually installed.
 SETTINGS_SRC="$TEMPLATES/settings.json.template"
