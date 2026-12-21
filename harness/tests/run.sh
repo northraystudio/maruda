@@ -98,13 +98,16 @@ fi
 FULL_CI="$WORK/full/.github/workflows/ci.yml"
 FULL_SCAN="$WORK/full/.github/workflows/security-scan.yml"
 check "flow: PR base includes default branch"    "grep -qx '      - main' '$FULL_CI'"
-for base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**'; do
+for base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**' 'docs/**'; do
   check "flow: PR base includes $base"           "grep -qxF \"      - '$base'\" '$FULL_CI'"
 done
 # epic/** must appear in the pull_request filter only — pushes stay narrow.
 check "flow: push trigger stays narrow (ci)"     "[[ \$(grep -cF \"epic/**\" '$FULL_CI') -eq 1 ]]"
 check "flow: scan PR base includes epic"         "grep -qxF \"      - 'epic/**'\" '$FULL_SCAN'"
 check "flow: push trigger stays narrow (scan)"   "[[ \$(grep -cF \"epic/**\" '$FULL_SCAN') -eq 1 ]]"
+# #135: docs/** is a PR base only — pushes to it never trigger the workflows.
+check "flow: docs/** is a PR base, not a push trigger" "[[ \$(grep -cF \"docs/**\" '$FULL_CI') -eq 1 && \$(grep -cF \"docs/**\" '$FULL_SCAN') -eq 1 ]]"
+check "resolver: docs/ is a branch-name type"     "grep -qF -- '- Docs: \`docs/<id>-<short-description>\`' '$ROOT/skills/gh-issue-resolver/SKILL.md'"
 check "flow: default is individual in CLAUDE.md" "grep -q 'Default flow for several Issues at once: \`individual\`' '$WORK/full/CLAUDE.md'"
 check "flow: default integration = --branch"     "grep -q 'PR integration branch: \`main\`' '$WORK/full/CLAUDE.md'"
 check "flow: checklist reports flow"             "grep -q 'flow:.*integration branch: main | default: individual' '$WORK/full.out'"

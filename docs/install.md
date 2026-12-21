@@ -156,7 +156,7 @@ only runs project-installed formatters and never downloads code.
 | `--force` | Overwrite existing files instead of proposing `<file>.new` |
 
 Generated workflows also run for PRs whose base is a batch (`epic/**`) or an
-Issue branch (`feat/**`, `fix/**`, `refactor/**`), so batched and stacked work
+Issue branch (`feat/**`, `fix/**`, `refactor/**`, `docs/**`), so batched and stacked work
 is verified; push triggers stay on the default and integration branches only.
 
 **Checks gate merges only when branch protection marks them required.** The

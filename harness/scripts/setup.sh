@@ -61,7 +61,7 @@ review, opt-in; composes with --no-ci, not with --minimal).
 does not auto-install from settings, so each user still runs /plugin install once.
 The final checklist prints the exact commands.
 Generated workflows also run for PRs whose base is a batch (epic/**) or an
-Issue branch (feat/** fix/** refactor/**), so batched and stacked work is
+Issue branch (feat/** fix/** refactor/** docs/**), so batched and stacked work is
 verified; push triggers stay on the default and integration branches only.
 EOF
 }
@@ -662,7 +662,7 @@ PUSH_BRANCHES="      - $BRANCH"$'\n'
 [[ "$INTEGRATION_BRANCH" != "$BRANCH" ]] && PUSH_BRANCHES+="      - $INTEGRATION_BRANCH"$'\n'
 PR_BASE_BRANCHES="$PUSH_BRANCHES"
 PR_BASE_BRANCHES+="      # batch (epic) and stacked-PR bases — see .claude/rules/maruda-cycle.md"$'\n'
-for pr_base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**'; do
+for pr_base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**' 'docs/**'; do
   PR_BASE_BRANCHES+="      - '$pr_base'"$'\n'
 done
 
