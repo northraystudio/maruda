@@ -36,14 +36,14 @@ dashboard shows how the numbers move over time:
 /maruda:progress-dashboard
 ```
 
-**Tips.** Plain language works too, in English or Japanese — and `/goal` keeps the cycle running across several Issues:
+**Tips.** Plain language works too, in English or Japanese — and across several Issues you can combine it with Claude Code's own `/goal` command (part of Claude Code, not of maruda):
 
 | Say | What runs |
 | --- | --- |
 | "Implement Issue #1" / 「Issue #1 を実装して」 | `gh-issue-resolver` on that Issue |
 | "Plan Issues #1 to #5" / 「Issue #1 から #5 を計画して」 | `gh-issue-planner` investigates once and posts one plan per Issue |
 | "Ship Issues #1 to #5 together" / 「Issue #1 から #5 をまとめて対応して」 | `gh-batch-runner`: one `epic/**` branch, one commit per Issue, one PR |
-| `/goal Handle Issues #1 to #5` | Claude Code's `/goal` keeps working until the condition is met — plan → resolve → PR for each Issue, with no prompting in between. `/goal clear` to stop |
+| `/goal PRs are open for Issues #1 to #5` | Claude Code's built-in [`/goal`](https://code.claude.com/docs/en/goal) keeps the same session working until the condition is met. Write a condition the output can prove. It does not change the permission mode, and a skill that asks for approval (e.g. before posting a plan) may still stop for you. `/goal clear` to stop |
 
 To make this the default way of working in the project — `CLAUDE.md`, hooks,
 rules, CI gates — run `/maruda:setup`. It asks a few questions and writes

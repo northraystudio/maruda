@@ -37,14 +37,14 @@ Claude Code で 2 コマンド：
 /maruda:progress-dashboard
 ```
 
-**Tips.** 自然文でも動きます。複数の Issue を回すなら `/goal` と組み合わせます：
+**Tips.** 自然文でも動きます。複数の Issue を回すなら、Claude Code 本体の `/goal`（maruda の機能ではない）と組み合わせられます：
 
 | こう言う | 何が動くか |
 | --- | --- |
 | 「Issue #1 を実装して」 | その Issue に `gh-issue-resolver` |
 | 「Issue #1 から #5 を計画して」 | `gh-issue-planner` が 1 回の調査で Issue ごとにプランを投稿 |
 | 「Issue #1 から #5 をまとめて対応して」 | `gh-batch-runner`：`epic/**` ブランチ 1 本、Issue ごと 1 コミット、PR 1 本 |
-| `/goal Issue #1 から #5 を対応して` | Claude Code の `/goal` は条件が満たされるまで作業を続ける。Issue ごとに計画 → 実装 → PR を、間で促さずに回す。止めるには `/goal clear` |
+| `/goal Issue #1 から #5 の PR が作成済み` | Claude Code 組み込みの [`/goal`](https://code.claude.com/docs/en/goal) は、条件を満たすまで同じセッションで作業を続ける。条件は出力で確かめられる形で書く。permission mode は変わらず、スキルが承認を求める場面（計画の投稿前など）では止まりうる。止めるには `/goal clear` |
 
 これをプロジェクトの既定の進め方にするなら（`CLAUDE.md`、フック、ルール、CI
 ゲート）`/maruda:setup` を実行します。いくつか質問され、承認するまで何も書きません。
