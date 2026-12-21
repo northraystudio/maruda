@@ -61,6 +61,7 @@ Branch naming convention:
 - Bug fixes: `fix/<id>-<short-description>`
 - Features: `feat/<id>-<short-description>`
 - Refactors: `refactor/<id>-<short-description>`
+- Docs: `docs/<id>-<short-description>`
 
 Everything from here to the end of Step 8 — implementation, tests, review, visual verification, the PR, and every verification fix — is done inside the worktree directory `../<branch-name>`. **The main working tree is never switched:** it may belong to someone else, or to another session running in parallel. The worktree stays until cleanup (Step 9).
 
