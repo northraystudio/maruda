@@ -59,6 +59,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 - [What you get](#what-you-get)
 - [The cycle](#the-cycle)
+- [maruda and maruda-office](#maruda-and-maruda-office)
 - [Install](#install)
   - [By use case](#by-use-case)
   - [Full harness](#full-harness)
@@ -172,6 +173,34 @@ once as a whole — the epic branch against every member's plan — before its P
 Step-by-step details, the batch flow and what each skill emits:
 [docs/cycle.md](docs/cycle.md).
 
+## maruda and maruda-office
+
+maruda is a harness: skills, rules, hooks, CI and security gates. It is complete on its
+own and runs nothing by itself — a person, or a tool the person chose, starts each step.
+maruda-office (coming soon — still in development and not yet public) is a separate
+product built on maruda that runs the cycle unattended. maruda-office needs maruda;
+maruda does not need maruda-office.
+
+| | maruda | maruda-office (coming soon) |
+| --- | --- | --- |
+| What it is | Methods and gates: skills, rules, hooks, CI, security checks, `setup` | An orchestrator: Issue queue, coordination between agents, parallel runs, run state, decision requests, risk-based merging, UI |
+| Who starts a step | A person, in a session | The orchestrator |
+| Batches | `gh-batch-runner` on `epic/**`, by hand | Its own Epics on `office/epic/**` |
+
+**Using maruda alone.** Everything in this README is all you need; nothing checks for
+maruda-office.
+
+**Using maruda-office (once it is released).** It does not run without maruda: it loads maruda as a plugin
+pinned at a release tag and calls
+`gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` with `--unattended`
+(files in, a fixed header out — see [docs/cycle.md](docs/cycle.md)). The adapter that
+does this belongs to maruda-office, not to maruda. maruda-office's branches all start
+with `office/`, and the PR Agent template does not review those branches automatically
+([docs/install.md](docs/install.md)). That exclusion goes by the branch name alone: a
+branch a person names `office/…` is skipped too, while the `ai:pr-review` label and
+`/review` still work. The decision is recorded in
+[ADR 0011](docs/adr/0011-maruda-and-maruda-office.md).
+
 ## Install
 
 ### By use case
@@ -279,7 +308,8 @@ open it in a browser.
 
 - **Decisions** are recorded as ADRs in [`docs/adr/`](docs/adr/): why skill
   names dropped their prefix, why hooks stay in the installer, why the
-  repository root is the plugin and its marketplace, how releases are cut.
+  repository root is the plugin and its marketplace, how releases are cut, how
+  maruda and maruda-office split the work.
 - **Skills** are Markdown files that give an agent the knowledge, workflow and
   output template for one task. Once installed, Claude Code applies the
   matching skill when a request fits — no manual prompting.

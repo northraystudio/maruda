@@ -59,6 +59,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 - [何が手に入るか](#何が手に入るか)
 - [サイクル](#サイクル)
+- [maruda と maruda-office](#maruda-と-maruda-office)
 - [導入](#導入)
   - [使い方別の早見表](#使い方別の早見表)
   - [ハーネス一式](#ハーネス一式)
@@ -168,6 +169,34 @@ Issue を 1 件ずつ進める場合は、1 件ごとにレビューします。
 各ステップの詳細、バッチの流れ、各スキルが何を出すか：
 [docs/cycle.md](docs/cycle.md)（英語）。
 
+## maruda と maruda-office
+
+maruda はハーネスです。スキル、ルール、フック、CI とセキュリティのゲートをまとめたもので、
+単独で完結し、自分からは何も動かしません。各ステップを始めるのは人か、人が選んだツールです。
+maruda-office（coming soon — 開発中で、まだ公開していません）は、サイクルを
+無人で回す、maruda の上に作られた別の製品です。maruda-office は maruda を必要とし、maruda は
+maruda-office を必要としません。
+
+| | maruda | maruda-office（coming soon） |
+| --- | --- | --- |
+| 何か | 手法とゲート：スキル、ルール、フック、CI、セキュリティ検査、`setup` | オーケストレーター：Issue のキュー、AI どうしの協調、並列実行、実行の状態、判断の依頼、リスク別のマージ、UI |
+| ステップを始めるのは | 人（セッションの中で） | オーケストレーター |
+| まとめて出すとき | `gh-batch-runner` が `epic/**` で、人の指示で | maruda-office の Epic が `office/epic/**` で |
+
+**maruda だけで使う。** この README の内容だけで足ります。maruda-office の有無を
+確かめる処理はありません。
+
+**maruda-office と使う（公開後）。** maruda-office は maruda なしでは動きません。maruda を plugin として
+リリースのタグで固定して読み込み、
+`gh-issue-planner`・`gh-issue-resolver`・`gh-pr-reviewer` を `--unattended` で呼びます
+（入力はファイル、結果は固定の見出し付き — [docs/cycle.md](docs/cycle.md)、英語）。
+それを行う連携アダプターは maruda-office 側にあり、maruda にはありません。
+maruda-office のブランチはすべて `office/` で始まり、PR Agent のひな形はそのブランチを
+自動ではレビューしません（[docs/install.ja.md](docs/install.ja.md)）。この除外は
+ブランチ名だけで判定するので、人が `office/…` と名付けたブランチも自動レビューから
+外れます。`ai:pr-review` ラベルと `/review` はどのブランチでも動きます。判断の記録は
+[ADR 0011](docs/adr/0011-maruda-and-maruda-office.md)（英語）。
+
 ## 導入
 
 ### 使い方別の早見表
@@ -275,7 +304,7 @@ claude plugin update maruda@northraystudio        # 次に plugin
 
 - **決定の記録**は [`docs/adr/`](docs/adr/) に ADR として残しています。スキル名から
   接頭辞を外した理由、フックを plugin に移さない理由、リポジトリのルートを plugin
-  兼 marketplace にした理由、リリースの切り方など。
+  兼 marketplace にした理由、リリースの切り方、maruda と maruda-office の役割分担など。
 - **スキル**は、特定の作業に必要な知識・手順・出力テンプレートをエージェントに
   与える Markdown ファイルです。導入すると、Claude Code が関連する依頼を認識して
   自動的に適用します。
