@@ -191,7 +191,7 @@ maruda does not need maruda-office.
 maruda-office.
 
 **Using maruda-office (once it is released).** It does not run without maruda: it loads maruda as a plugin
-pinned at a release tag and calls
+pinned at a release tag (or a commit) and calls
 `gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` with `--unattended`
 (files in, a fixed header out — see [docs/cycle.md](docs/cycle.md)). The adapter that
 does this belongs to maruda-office, not to maruda. maruda-office's branches all start

@@ -31,8 +31,12 @@ branch exclusion in the PR Agent template (#103), the boundary for `gh-batch-run
   maruda-office's.
 - **The dependency runs one way.** maruda does not need maruda-office and never checks
   for it. maruda-office is built on maruda and does not run without it: it loads maruda
-  as a plugin pinned at a release tag, and does not reimplement maruda's skills. This
-  replaces 0009's "neither product requires the other".
+  as a plugin pinned at a release tag (or a commit), and does not reimplement maruda's
+  skills. This replaces 0009's "neither product requires the other".
+- **What a pin promises.** A release tag is what maruda supports. A caller may pin a
+  commit instead — to try a fix before it is released, for instance — but maruda
+  promises nothing for a commit without a tag. Whether the `--unattended` contract
+  still fits is read from `CONTRACT:`, not from the version or the pin.
 - **The adapter lives in maruda-office.** The code that prepares inputs, calls maruda's
   skills, reads their results and acts on them is maruda-office's. maruda ships no
   integration code for it.

@@ -187,7 +187,7 @@ maruda-office を必要としません。
 確かめる処理はありません。
 
 **maruda-office と使う（公開後）。** maruda-office は maruda なしでは動きません。maruda を plugin として
-リリースのタグで固定して読み込み、
+リリースのタグ（またはコミット）で固定して読み込み、
 `gh-issue-planner`・`gh-issue-resolver`・`gh-pr-reviewer` を `--unattended` で呼びます
 （入力はファイル、結果は固定の見出し付き — [docs/cycle.md](docs/cycle.md)、英語）。
 それを行う連携アダプターは maruda-office 側にあり、maruda にはありません。
