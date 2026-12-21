@@ -65,6 +65,11 @@ done
 check "gate: Trivy pass is summarised, no warning"  "grep -qx 'Trivy: success @ abc1234 (advisory: continue-on-error)' '$WORK/trivy-success.summary' && ! grep -q '::warning::' '$WORK/trivy-success.out'"
 check "gate: Trivy failure warns with the SHA"      "grep -qx 'Trivy: failure @ abc1234 (advisory: continue-on-error)' '$WORK/trivy-failure.summary' && grep -q '::warning::Trivy did not pass (failure) @ abc1234' '$WORK/trivy-failure.out'"
 check "gate: Trivy not run is not a pass"           "grep -q '::warning::Trivy did not pass (skipped)' '$WORK/trivy-skipped.out'"
+# #132: on a pull_request github.sha is the merge commit; the PR head is named first.
+: >"$WORK/trivy-pr.summary"
+OUTCOME=failure SHA=abc1234 HEAD_SHA=def5678 GITHUB_STEP_SUMMARY="$WORK/trivy-pr.summary" bash "$WORK/trivy-report.sh" >"$WORK/trivy-pr.out" 2>&1 || true
+check "gate: on a PR, Trivy names the head and the scanned merge" "grep -qx 'Trivy: failure @ def5678 (PR head; scanned merge abc1234) (advisory: continue-on-error)' '$WORK/trivy-pr.summary' && grep -qF '::warning::Trivy did not pass (failure) @ def5678 (PR head; scanned merge abc1234)' '$WORK/trivy-pr.out'"
+check "gate: the head SHA comes from the pull_request event" "grep -qF 'HEAD_SHA: \${{ github.event.pull_request.head.sha }}' '$GSCAN'"
 RES="$ROOT/skills/gh-issue-resolver/SKILL.md"; BAT="$ROOT/skills/gh-batch-runner/SKILL.md"
 check "gate: resolver lines carry command, exit, SHA" "grep -qF 'Tests: \`<command>\` — exit <n> @ <sha7>' '$RES' && grep -qF 'Tests: \`npm test\` — exit 0 @ 3f2a9c1' '$RES'"
 check "gate: resolver SHA is the tested commit"      "grep -q 'take the SHA after that commit' '$RES' && grep -q 'The SHA must name the commit that was tested' '$RES'"
