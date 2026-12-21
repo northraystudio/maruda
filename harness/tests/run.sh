@@ -711,6 +711,46 @@ fi
 check "plugin: rejects --plugin with --with-skills" \
   "! bash '$SETUP' --target '$WORK/plugin' --minimal --plugin --with-skills >/dev/null 2>&1"
 
+# ── 10.5 settings.json: unchanged stays byte-identical, broken stops early, no temp files (#86) ──
+if command -v jq >/dev/null 2>&1; then
+  # A re-run with the same flags writes nothing when the content is the same,
+  # whatever formatting the file has (here: one line), and says so.
+  for flag in --plugin --guard-pip; do
+    SJ="$WORK/sj${flag//-/}"
+    mkdir -p "$SJ"
+    bash "$SETUP" --target "$SJ" --minimal "$flag" >/dev/null 2>&1
+    jq -c . "$SJ/.claude/settings.json" >"$SJ/one" && mv "$SJ/one" "$SJ/.claude/settings.json"
+    cp "$SJ/.claude/settings.json" "$SJ/before"
+    bash "$SETUP" --target "$SJ" --minimal "$flag" >"$SJ/out" 2>&1
+    check "settings.json: re-run with $flag leaves it byte-identical" "cmp -s '$SJ/before' '$SJ/.claude/settings.json'"
+    check "settings.json: re-run with $flag reports unchanged" "grep -q 'settings:   unchanged' '$SJ/out'"
+  done
+  check "settings.json: unchanged --plugin says so" "grep -q 'plugin:     registered, unchanged' '$WORK/sjplugin/out'"
+  check "settings.json: unchanged --guard-pip says so" "grep -q 'pip guard already enabled' '$WORK/sjguardpip/out'"
+
+  # A broken settings.json stops the installer before it writes anything.
+  BJ="$WORK/brokenjson"
+  mkdir -p "$BJ/.claude"
+  printf '{ "hooks": ' >"$BJ/.claude/settings.json"
+  cp "$BJ/.claude/settings.json" "$BJ/before"
+  check "settings.json: broken JSON exits non-zero" "! bash '$SETUP' --target '$BJ' --minimal >'$BJ/out' 2>&1"
+  check "settings.json: broken JSON names the file" "grep -qF '$BJ/.claude/settings.json is not valid JSON' '$BJ/out'"
+  check "settings.json: broken JSON is left as it was" "cmp -s '$BJ/before' '$BJ/.claude/settings.json'"
+  check "settings.json: broken JSON — no hooks written" "[[ ! -e '$BJ/.claude/hooks' ]]"
+  check "settings.json: --force still replaces a broken one" \
+    "bash '$SETUP' --target '$BJ' --minimal --force >/dev/null 2>&1 && jq -e '.hooks' '$BJ/.claude/settings.json'"
+fi
+
+# The installer leaves no temporary file behind, on success and on failure.
+TD="$WORK/tmpdir"; mkdir -p "$TD" "$WORK/tmpclean"
+TMPDIR="$TD" bash "$SETUP" --target "$WORK/tmpclean" --langs go --no-format-hook --plugin --guard-pip --pr-agent >/dev/null 2>&1
+check "setup: no temp files left after a run" "[[ -z \"\$(ls -A '$TD')\" ]]"
+if command -v jq >/dev/null 2>&1; then
+  mkdir -p "$WORK/tmpfail/.claude"; printf '{' >"$WORK/tmpfail/.claude/settings.json"
+  TMPDIR="$TD" bash "$SETUP" --target "$WORK/tmpfail" --minimal >/dev/null 2>&1 || true
+  check "setup: no temp files left after a failed run" "[[ -z \"\$(ls -A '$TD')\" ]]"
+fi
+
 # ── 11. Legacy cycle rule is called out ──────
 # The installer never deletes files it did not write; it must say so instead.
 LG="$WORK/legacyrule"
