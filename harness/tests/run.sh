@@ -406,6 +406,28 @@ if command -v jq >/dev/null 2>&1; then
   check "format: project markdown still formatted" "[[ -f '$WORK/fmt/calls' ]]"
 fi
 
+# #134: the nearest pyproject.toml / uv.lock / node_modules under the project root is used,
+# so backend/ (uv) and frontend/ (pnpm) with nothing at the root are formatted too.
+FN="$WORK/fmtnear"; mkdir -p "$FN/bin" "$FN/up/mono/backend/app" "$FN/up/mono/frontend/node_modules/.bin" "$FN/up/mono/frontend/src" "$FN/up/mono/docs" "$FN/flat/node_modules/.bin"
+# uv records the --directory it was given and the file; a global ruff/prettier record "global".
+printf '#!/usr/bin/env bash\n[[ "$1 $2" == "run --directory" ]] && echo "uv $3 ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/uv"
+printf '#!/usr/bin/env bash\necho "global-ruff ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/ruff"
+printf '#!/usr/bin/env bash\necho "global-prettier ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/prettier"
+for d in "$FN/up/mono/frontend" "$FN/flat"; do
+  printf '#!/usr/bin/env bash\necho "local-prettier %s ${@: -1}" >>"%s/calls"\n' "$d" "$FN" >"$d/node_modules/.bin/prettier"
+done
+chmod +x "$FN/bin/"* "$FN/up/mono/frontend/node_modules/.bin/prettier" "$FN/flat/node_modules/.bin/prettier"
+: >"$FN/up/mono/backend/pyproject.toml"; : >"$FN/up/pyproject.toml"; mkdir -p "$FN/flat"; : >"$FN/flat/uv.lock"
+for f in up/mono/backend/app/m.py up/mono/frontend/src/a.ts up/mono/docs/x.py up/mono/docs/y.md flat/s.py flat/b.ts; do printf 'x\n' >"$FN/$f"; done
+fmtn() { : >"$FN/calls"; jq -n --arg f "$FN/$2" '{tool_input:{file_path:$f}}' | PATH="$FN/bin:$PATH" CLAUDE_PROJECT_DIR="$FN/$1" bash "$HOOKS/post-write-format.sh"; cat "$FN/calls"; }
+if command -v jq >/dev/null 2>&1; then
+  FNR=$(cd "$FN" && pwd -P)
+  check "format: python uses the nearest pyproject.toml (backend/)" "[[ \"\$(fmtn up/mono up/mono/backend/app/m.py)\" == 'uv $FNR/up/mono/backend $FNR/up/mono/backend/app/m.py' ]]"
+  check "format: js uses the nearest node_modules prettier (frontend/)" "[[ \"\$(fmtn up/mono up/mono/frontend/src/a.ts)\" == 'local-prettier $FN/up/mono/frontend $FN/up/mono/frontend/src/a.ts' ]]"
+  check "format: root-level project still found"        "[[ \"\$(fmtn flat flat/s.py)\" == 'uv $FNR/flat $FNR/flat/s.py' && \"\$(fmtn flat flat/b.ts)\" == 'local-prettier $FN/flat $FN/flat/b.ts' ]]"
+  check "format: no marker under the root — global tools" "[[ \"\$(fmtn up/mono up/mono/docs/x.py)\" == 'global-ruff $FN/up/mono/docs/x.py' && \"\$(fmtn up/mono up/mono/docs/y.md)\" == 'global-prettier $FN/up/mono/docs/y.md' ]]"
+fi
+
 # ── 8.5 Drift → *.new proposals; --force clears them ──
 echo "# local tweak" >>"$WORK/full/.claude/hooks/pre-bash-guard.sh"
 printf '# custom header\n' | cat - "$WORK/full/.github/workflows/ci.yml" >"$WORK/full/.github/workflows/ci.yml.tmp"
