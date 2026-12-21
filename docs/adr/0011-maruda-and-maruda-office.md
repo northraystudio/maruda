@@ -11,7 +11,9 @@
 0009 removed the only part of maruda that ran the cycle on its own, and said in passing
 that maruda keeps no resident orchestrator and that neither product requires the other.
 It recorded those as part of a deprecation, not as the split itself, and said nothing about
-where the code that connects the two lives.
+where the code that connects the two lives. The second statement was also wrong: the owner
+decided that maruda-office is built on maruda, like an extension of it, and does not run
+without it (agreed with maruda-office on 2026-12-21).
 
 maruda-office (coming soon) is a separate product: an Issue queue, coordination between
 agents, parallel runs, run state, decision requests to a person, risk-based merging,
@@ -27,8 +29,10 @@ branch exclusion in the PR Agent template (#103), the boundary for `gh-batch-run
 - **maruda keeps no resident orchestrator.** Queueing, coordination between agents,
   parallel runs, run state, decision requests, risk-based merging and the UI are
   maruda-office's.
-- **Neither product requires the other to be installed.** maruda never checks for
-  maruda-office; maruda-office loads maruda as a plugin pinned at a release tag.
+- **The dependency runs one way.** maruda does not need maruda-office and never checks
+  for it. maruda-office is built on maruda and does not run without it: it loads maruda
+  as a plugin pinned at a release tag, and does not reimplement maruda's skills. This
+  replaces 0009's "neither product requires the other".
 - **The adapter lives in maruda-office.** The code that prepares inputs, calls maruda's
   skills, reads their results and acts on them is maruda-office's. maruda ships no
   integration code for it.

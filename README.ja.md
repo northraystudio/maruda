@@ -174,7 +174,8 @@ Issue を 1 件ずつ進める場合は、1 件ごとにレビューします。
 maruda はハーネスです。スキル、ルール、フック、CI とセキュリティのゲートをまとめたもので、
 単独で完結し、自分からは何も動かしません。各ステップを始めるのは人か、人が選んだツールです。
 [maruda-office](docs/adr/0011-maruda-and-maruda-office.md)（coming soon）は、サイクルを
-無人で回す別の製品です。どちらも、もう一方を必須としません。
+無人で回す、maruda の上に作られた別の製品です。maruda-office は maruda を必要とし、maruda は
+maruda-office を必要としません。
 
 | | maruda | maruda-office（coming soon） |
 | --- | --- | --- |
@@ -185,7 +186,8 @@ maruda はハーネスです。スキル、ルール、フック、CI とセキ�
 **maruda だけで使う。** この README の内容だけで足ります。maruda-office の有無を
 確かめる処理はありません。
 
-**併用する。** maruda-office は maruda を plugin としてリリースのタグで固定して読み込み、
+**maruda-office と使う。** maruda-office は maruda なしでは動きません。maruda を plugin として
+リリースのタグで固定して読み込み、
 `gh-issue-planner`・`gh-issue-resolver`・`gh-pr-reviewer` を `--unattended` で呼びます
 （入力はファイル、結果は固定の見出し付き — [docs/cycle.md](docs/cycle.md)、英語）。
 それを行う連携アダプターは maruda-office 側にあり、maruda にはありません。

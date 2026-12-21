@@ -178,7 +178,8 @@ Step-by-step details, the batch flow and what each skill emits:
 maruda is a harness: skills, rules, hooks, CI and security gates. It is complete on its
 own and runs nothing by itself — a person, or a tool the person chose, starts each step.
 [maruda-office](docs/adr/0011-maruda-and-maruda-office.md) (coming soon) is a separate
-product that runs the cycle unattended. Neither requires the other.
+product built on maruda that runs the cycle unattended. maruda-office needs maruda;
+maruda does not need maruda-office.
 
 | | maruda | maruda-office (coming soon) |
 | --- | --- | --- |
@@ -189,7 +190,8 @@ product that runs the cycle unattended. Neither requires the other.
 **Using maruda alone.** Everything in this README is all you need; nothing checks for
 maruda-office.
 
-**Using both.** maruda-office loads maruda as a plugin pinned at a release tag and calls
+**Using maruda-office.** It does not run without maruda: it loads maruda as a plugin
+pinned at a release tag and calls
 `gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` with `--unattended`
 (files in, a fixed header out — see [docs/cycle.md](docs/cycle.md)). The adapter that
 does this belongs to maruda-office, not to maruda. maruda-office's branches all start
