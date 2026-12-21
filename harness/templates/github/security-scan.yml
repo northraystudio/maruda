@@ -71,10 +71,15 @@ jobs:
         env:
           OUTCOME: ${{ steps.trivy.outcome }}
           SHA: ${{ github.sha }}
+          # On a pull_request, github.sha is the merge commit GitHub made (what was
+          # scanned); the head SHA is the one a reader can find on the PR.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          echo "Trivy: $OUTCOME @ $SHA (advisory: continue-on-error)" >>"$GITHUB_STEP_SUMMARY"
+          at="$SHA"
+          if [[ -n "${HEAD_SHA:-}" ]]; then at="$HEAD_SHA (PR head; scanned merge $SHA)"; fi
+          echo "Trivy: $OUTCOME @ $at (advisory: continue-on-error)" >>"$GITHUB_STEP_SUMMARY"
           if [[ "$OUTCOME" != success ]]; then
-            echo "::warning::Trivy did not pass ($OUTCOME) @ $SHA — advisory, so the job still shows success."
+            echo "::warning::Trivy did not pass ($OUTCOME) @ $at — advisory, so the job still shows success."
           fi
 
   semgrep:
