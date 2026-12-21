@@ -51,6 +51,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Run Trivy FS scan
+        id: trivy
         # Staged: fails on CRITICAL/HIGH (exit-code 1) but does not block the PR yet.
         # Remove continue-on-error to promote this to a hard gate.
         continue-on-error: true
@@ -62,6 +63,19 @@ jobs:
           ignore-unfixed: true
           format: table
           exit-code: '1'
+
+      - name: Report the Trivy result
+        # continue-on-error makes the job show success even when the scan failed
+        # or did not run. Say what actually happened, where a reader looks.
+        if: always()
+        env:
+          OUTCOME: ${{ steps.trivy.outcome }}
+          SHA: ${{ github.sha }}
+        run: |
+          echo "Trivy: $OUTCOME @ $SHA (advisory: continue-on-error)" >>"$GITHUB_STEP_SUMMARY"
+          if [[ "$OUTCOME" != success ]]; then
+            echo "::warning::Trivy did not pass ($OUTCOME) @ $SHA — advisory, so the job still shows success."
+          fi
 
   semgrep:
     name: SAST (Semgrep)

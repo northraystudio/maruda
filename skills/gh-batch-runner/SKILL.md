@@ -104,7 +104,9 @@ later members are not started on top of an unverified commit.
 Per-Issue verification does not cover what the combination broke. Re-run the full
 verification once more against the **integration branch** as baseline:
 
-1. Full test suite on the epic branch.
+1. Full test suite on the epic branch. Record the command, its exit code and the commit,
+   as `gh-issue-resolver` Step 4 does; a check that did not run is `not run — <reason>`,
+   never a pass.
 2. Re-run every diagnosis whose triggers fire for the *combined* diff
    (`gh-issue-resolver` 8.1 table, applied to `git diff <integration-branch>...HEAD`).
 3. Classify findings against the integration branch:
@@ -175,7 +177,7 @@ Closes #<member-2>
 
 ## Verification
 - Per Issue: <PASS/FAIL summary>
-- Epic branch vs <integration-branch>: <full test suite + diagnoses re-run>
+- Epic branch vs <integration-branch>: Tests: `<command>` — exit <n> @ <sha7>; <diagnoses re-run, or `not run — <reason>`>
 - gh-pr-reviewer (whole branch): <PASS | FAIL → PASS (n Important fixed)> — nit <n>, pre-existing <n><, read not independent>
 - Batch regressions fixed: <ids, or none>
 EOF
@@ -220,7 +222,7 @@ Stop, leave the branch and the Epic in place, and report — never merge past a 
 ```
 ✅ Batch #<epic-number> implemented and verified.
    Members: #12 #15 #18 | Epic branch: epic/<n>-<slug> | PR: <url>
-   Tests: pass | Batch regressions fixed: 1 | Pre-existing handed off: 2
+   Tests: `npm test` — exit 0 @ 3f2a9c1 | Batch regressions fixed: 1 | Pre-existing handed off: 2
 ```
 
 ### Step 9: Cleanup (on explicit user instruction only)
