@@ -108,6 +108,15 @@ check "flow: push trigger stays narrow (scan)"   "[[ \$(grep -cF \"epic/**\" '$F
 # #135: docs/** is a PR base only — pushes to it never trigger the workflows.
 check "flow: docs/** is a PR base, not a push trigger" "[[ \$(grep -cF \"docs/**\" '$FULL_CI') -eq 1 && \$(grep -cF \"docs/**\" '$FULL_SCAN') -eq 1 ]]"
 check "resolver: docs/ is a branch-name type"     "grep -qF -- '- Docs: \`docs/<id>-<short-description>\`' '$ROOT/skills/gh-issue-resolver/SKILL.md'"
+# #87: an agreed-plan marker counts only from a commenter with write access, in every
+# skill that reads a plan from Issue comments; marked comments not kept are reported.
+for sk in gh-issue-resolver gh-batch-runner gh-pr-reviewer; do
+  f="$ROOT/skills/$sk/SKILL.md"
+  check "$sk: plan author's permission is looked up" "grep -qF 'gh api repos/{owner}/{repo}/collaborators/<login>/permission --jq .permission' '$f'"
+  check "$sk: only admin/maintain/write count"        "grep -qF 'Only a commenter with write access counts.' '$f' && grep -qF '\`admin\`, \`maintain\` or \`write\`' '$f'"
+  check "$sk: author_association is ruled out"       "grep -qE 'never (fall back to |use )\\\`author_association\\\`|\\\`author_association\\\` is never used' '$f'"
+  check "$sk: marked comments not kept are reported"  "grep -qF 'Report every marked comment that was not' '$f'"
+done
 check "flow: default is individual in CLAUDE.md" "grep -q 'Default flow for several Issues at once: \`individual\`' '$WORK/full/CLAUDE.md'"
 check "flow: default integration = --branch"     "grep -q 'PR integration branch: \`main\`' '$WORK/full/CLAUDE.md'"
 check "flow: checklist reports flow"             "grep -q 'flow:.*integration branch: main | default: individual' '$WORK/full.out'"
