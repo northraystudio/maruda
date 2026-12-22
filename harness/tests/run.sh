@@ -790,6 +790,24 @@ if command -v jq >/dev/null 2>&1; then
   check "settings.json: no links — setup runs without a working realpath (#145)" "PATH='$WORK/brokenrealpath':\"\$PATH\" bash '$SETUP' --target '$NR' --minimal --plugin >/dev/null 2>&1 && jq -e '.enabledPlugins' '$NR/.claude/settings.json' >/dev/null"
   SD="$WORK/sjdangle"; mkdir -p "$SD/.claude"; ln -s "$WORK/nowhere/settings.json" "$SD/.claude/settings.json"
   check "settings.json: a dangling link is refused, nothing created (#145)" "! bash '$SETUP' --target '$SD' --minimal >/dev/null 2>&1 && [[ ! -e '$WORK/nowhere' && ! -e '$SD/.claude/hooks' ]]"
+
+  # Valid JSON that is not exactly one object would make the merge drop everything (#144).
+  i=0
+  for bad in '{}{"a":1}' '[]' '"x"' '1'; do
+    i=$((i+1)); NO="$WORK/notobject$i"; mkdir -p "$NO/.claude"
+    printf '%s\n' "$bad" >"$NO/.claude/settings.json"; cp "$NO/.claude/settings.json" "$NO/before"
+    check "settings.json: $bad exits non-zero (#144)" "! bash '$SETUP' --target '$NO' --minimal >'$NO/out' 2>&1"
+    check "settings.json: $bad names the file (#144)" "grep -qF '$NO/.claude/settings.json is not valid JSON, or not exactly one JSON object' '$NO/out'"
+    check "settings.json: $bad is left as it was (#144)" "cmp -s '$NO/before' '$NO/.claude/settings.json'"
+    check "settings.json: $bad — no hooks written (#144)" "[[ ! -e '$NO/.claude/hooks' ]]"
+  done
+  # An empty, blank or null settings.json holds nothing to lose: it still gets the hooks.
+  i=0
+  for ok in '' ' ' 'null'; do
+    i=$((i+1)); NE="$WORK/emptyok$i"; mkdir -p "$NE/.claude"
+    printf '%s' "$ok" >"$NE/.claude/settings.json"
+    check "settings.json: '$ok' is accepted and gets the hooks (#144)" "bash '$SETUP' --target '$NE' --minimal >/dev/null 2>&1 && jq -e '.hooks' '$NE/.claude/settings.json' >/dev/null"
+  done
 fi
 
 # The installer leaves no temporary file behind, on success and on failure.
