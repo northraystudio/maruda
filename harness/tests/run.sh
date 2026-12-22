@@ -791,6 +791,36 @@ if command -v jq >/dev/null 2>&1; then
   SD="$WORK/sjdangle"; mkdir -p "$SD/.claude"; ln -s "$WORK/nowhere/settings.json" "$SD/.claude/settings.json"
   check "settings.json: a dangling link is refused, nothing created (#145)" "! bash '$SETUP' --target '$SD' --minimal >/dev/null 2>&1 && [[ ! -e '$WORK/nowhere' && ! -e '$SD/.claude/hooks' ]]"
 
+  # Every path setup writes is held to the same rule (#148). The list comes from what
+  # a full install really creates, so a write added later without a check fails here.
+  LF="$WORK/linkfull"; mkdir -p "$LF"
+  LF_FLAGS="--langs go,python,typescript --pr-agent"
+  bash "$SETUP" --target "$LF" $LF_FLAGS >/dev/null 2>&1
+  check "outside links: the full install lists enough files to be a real sweep (#148)" "[[ \$(cd '$LF' && find . -type f | wc -l) -ge 21 ]]"
+  while IFS= read -r rel; do
+    LT="$WORK/linkto"; LO="$WORK/linkout"; rm -rf "$LT" "$LO"; mkdir -p "$LT/$(dirname "$rel")" "$LO"
+    ln -s "$LO/new" "$LT/$rel"
+    check "outside links: $rel is refused, nothing written (#148)" "! bash '$SETUP' --target '$LT' $LF_FLAGS >'$WORK/lt.out' 2>&1 && grep -q 'resolves outside the project' '$WORK/lt.out' && [[ -z \"\$(ls -A '$LO')\" && -z \"\$(find '$LT' -type f)\" ]]"
+  done < <(cd "$LF" && find . -type f | sed 's|^\./||' | sort)
+  for rel in .claude/hooks .claude/rules .github .github/workflows .semgrep .semgrep/maruda docs; do
+    LT="$WORK/linkto"; LO="$WORK/linkout"; rm -rf "$LT" "$LO"; mkdir -p "$LT/$(dirname "$rel")" "$LO"
+    ln -s "$LO" "$LT/$rel"
+    check "outside links: directory $rel is refused, nothing written (#148)" "! bash '$SETUP' --target '$LT' $LF_FLAGS >/dev/null 2>&1 && [[ -z \"\$(ls -A '$LO')\" && -z \"\$(find '$LT' -type f)\" ]]"
+  done
+  # An existing file behind an outside link is only written with --force.
+  LC="$WORK/linkclaude"; mkdir -p "$LC" "$WORK/shared"
+  echo shared >"$WORK/shared/CLAUDE.md"; ln -s "$WORK/shared/CLAUDE.md" "$LC/CLAUDE.md"
+  check "outside links: --force on a linked CLAUDE.md is refused (#148)" "! bash '$SETUP' --target '$LC' --langs go --force >/dev/null 2>&1 && [[ ! -e '$LC/.claude' ]]"
+  check "outside links: without --force a linked CLAUDE.md gets a .new beside it (#148)" "bash '$SETUP' --target '$LC' --langs go >/dev/null 2>&1 && [[ -f '$LC/CLAUDE.md.new' && ! -L '$LC/CLAUDE.md.new' ]]"
+  check "outside links: the shared CLAUDE.md is untouched (#148)" "[[ \"\$(cat '$WORK/shared/CLAUDE.md')\" == shared ]]"
+  rm -f "$LC/CLAUDE.md.new"; ln -s "$WORK/shared/CLAUDE.md" "$LC/CLAUDE.md.new"
+  check "outside links: a linked CLAUDE.md.new is refused (#148)" "! bash '$SETUP' --target '$LC' --langs go >/dev/null 2>&1 && [[ \"\$(cat '$WORK/shared/CLAUDE.md')\" == shared ]]"
+  # What this run does not write may point anywhere; a link inside the project is followed.
+  LN="$WORK/linknoci"; mkdir -p "$LN/real/rules" "$LN/.claude" "$WORK/sharedgh"
+  ln -s "$WORK/sharedgh" "$LN/.github"; ln -s ../real/rules "$LN/.claude/rules"
+  check "outside links: .github does not matter with --no-ci (#148)" "bash '$SETUP' --target '$LN' --langs go --no-ci >/dev/null 2>&1 && [[ -z \"\$(ls -A '$WORK/sharedgh')\" ]]"
+  check "outside links: a directory link inside the project is followed (#148)" "[[ -L '$LN/.claude/rules' && -f '$LN/real/rules/go.md' ]]"
+
   # Valid JSON that is not exactly one object would make the merge drop everything (#144).
   i=0
   for bad in '{}{"a":1}' '[]' '"x"' '1'; do
