@@ -757,6 +757,40 @@ if command -v jq >/dev/null 2>&1; then
   check "settings.json: --force still replaces a broken one" \
     "bash '$SETUP' --target '$BJ' --minimal --force >/dev/null 2>&1 && jq -e '.hooks' '$BJ/.claude/settings.json'"
 
+  # settings.json is rewritten in place (#145): its mode stays, a symlink stays a
+  # symlink and its target gets the new content. 0640 is neither mktemp's 0600 nor
+  # a umask default, so a replaced file cannot pass by accident.
+  mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+  PM="$WORK/sjmode"; mkdir -p "$PM/.claude"
+  printf '{}\n' >"$PM/.claude/settings.json"; chmod 640 "$PM/.claude/settings.json"
+  bash "$SETUP" --target "$PM" --minimal --plugin >/dev/null 2>&1
+  check "settings.json: rewritten, still has the new content (#145)" "jq -e '.enabledPlugins' '$PM/.claude/settings.json' >/dev/null"
+  check "settings.json: rewritten, mode kept at 640 (#145)" "[[ \"\$(mode_of '$PM/.claude/settings.json')\" == 640 ]]"
+  # A symlink inside the project is followed; one that leads outside is never written.
+  SL="$WORK/sjlink"; mkdir -p "$SL/.claude" "$SL/config"
+  printf '{}\n' >"$SL/config/settings.json"
+  ln -s ../config/settings.json "$SL/.claude/settings.json"
+  bash "$SETUP" --target "$SL" --minimal --plugin >/dev/null 2>&1
+  check "settings.json: a symlink stays a symlink (#145)" "[[ -L '$SL/.claude/settings.json' ]]"
+  check "settings.json: the in-project target gets the new content (#145)" "jq -e '.enabledPlugins and .hooks' '$SL/config/settings.json' >/dev/null"
+  for kind in file dir; do
+    SO="$WORK/sjout-$kind"; OUT="$WORK/sjoutside-$kind"; mkdir -p "$SO" "$OUT"
+    printf '{"outside":true}\n' >"$OUT/settings.json"
+    if [[ "$kind" == file ]]; then mkdir -p "$SO/.claude"; ln -s "$OUT/settings.json" "$SO/.claude/settings.json"
+    else ln -s "$OUT" "$SO/.claude"; fi
+    for force in "" --force; do
+      check "settings.json: a $kind link outside the project fails ${force:-(no --force)} (#145)" "! bash '$SETUP' --target '$SO' --minimal --plugin $force >'$WORK/sjout.err' 2>&1 && grep -q 'resolves outside the project' '$WORK/sjout.err'"
+      check "settings.json: the outside file is untouched ${force:-(no --force)}, $kind (#145)" "[[ \"\$(cat '$OUT/settings.json')\" == '{\"outside\":true}' && ! -e '$OUT/hooks' ]]"
+    done
+  done
+  # A plain layout (no links) never calls realpath: a re-run works where it is missing or broken.
+  NR="$WORK/norealpath"; mkdir -p "$NR/.claude" "$WORK/brokenrealpath"
+  printf '{}\n' >"$NR/.claude/settings.json"
+  printf '#!/bin/sh\nexit 1\n' >"$WORK/brokenrealpath/realpath"; chmod +x "$WORK/brokenrealpath/realpath"
+  check "settings.json: no links — setup runs without a working realpath (#145)" "PATH='$WORK/brokenrealpath':\"\$PATH\" bash '$SETUP' --target '$NR' --minimal --plugin >/dev/null 2>&1 && jq -e '.enabledPlugins' '$NR/.claude/settings.json' >/dev/null"
+  SD="$WORK/sjdangle"; mkdir -p "$SD/.claude"; ln -s "$WORK/nowhere/settings.json" "$SD/.claude/settings.json"
+  check "settings.json: a dangling link is refused, nothing created (#145)" "! bash '$SETUP' --target '$SD' --minimal >/dev/null 2>&1 && [[ ! -e '$WORK/nowhere' && ! -e '$SD/.claude/hooks' ]]"
+
   # Valid JSON that is not exactly one object would make the merge drop everything (#144).
   i=0
   for bad in '{}{"a":1}' '[]' '"x"' '1'; do

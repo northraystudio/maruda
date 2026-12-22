@@ -197,6 +197,30 @@ if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && !
   exit 1
 fi
 
+# settings.json is written in place (#145), so a symlinked settings.json — or a
+# symlinked .claude — is written at its target. Allow that only inside the
+# project; a link to a file elsewhere (~/.claude/settings.json, a dotfiles repo)
+# is never written. A link that cannot be resolved is refused the same way.
+# Only links are resolved, so a plain layout never needs realpath.
+TARGET_REAL="$(cd "$TARGET" && pwd -P)"
+for p in "$TARGET/.claude" "$SETTINGS"; do
+  [[ -L "$p" ]] || continue
+  if ! command -v realpath >/dev/null 2>&1; then
+    echo "error: $p is a symbolic link and realpath is not installed to check where it leads — nothing was written." >&2
+    exit 1
+  fi
+  real="$(realpath "$p" 2>/dev/null)" || real=""
+  case "$real" in
+    "$TARGET_REAL" | "$TARGET_REAL"/*) ;;
+    *)
+      echo "error: $p resolves outside the project (${real:-unresolvable}) — nothing was written." >&2
+      echo "       setup only writes inside $TARGET. Replace the link with a regular file or directory," >&2
+      echo "       or update the file it points to yourself." >&2
+      exit 1
+      ;;
+  esac
+done
+
 mkdir -p "$TARGET/.claude/hooks" "$TARGET/.claude/rules"
 
 # ── Install policy ───────────────────────────
@@ -246,13 +270,20 @@ ST_HOOKS="installed=$installed kept=$kept proposed=$proposed${DROPPED_HOOKS:+ (s
 # ── settings.json (create or merge hooks) ────
 # Replace $2 with $1 only when their JSON differs (key order ignored); otherwise
 # drop $1 and leave $2 byte-for-byte, so a re-run leaves no diff to commit.
-# Returns 0 when it wrote, 1 when nothing changed.
+# Returns 0 when it wrote, 1 when nothing changed. $2 is written in place, not
+# replaced: its mode stays as the user set it, and a symlink stays a symlink with
+# its target rewritten. The caller runs this inside `if`, where `set -e` does not
+# apply, so a failed write exits here rather than reporting success.
 write_json_if_changed() {
   if [[ -f "$2" && "$(jq -S . "$1")" == "$(jq -S . "$2")" ]]; then
     rm -f "$1"
     return 1
   fi
-  mv "$1" "$2"
+  if ! cat "$1" >"$2"; then
+    echo "error: could not write $2" >&2
+    exit 1
+  fi
+  rm -f "$1"
 }
 # The settings template must only register the hooks actually installed.
 SETTINGS_SRC="$TEMPLATES/settings.json.template"
