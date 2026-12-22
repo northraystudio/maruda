@@ -179,6 +179,22 @@ ST_CI=""
 ST_ENV=""
 ST_SKILLS="skipped (use --with-skills or: npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy)"
 
+# Every temporary file lives in one directory that is removed on any exit,
+# success or failure, so the installer never leaves files behind.
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/maruda-setup.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# An existing settings.json is merged, never replaced (except --force). If it is
+# not valid JSON, stop before anything is written: a half-installed harness with
+# hooks on disk but unregistered is worse than none.
+SETTINGS="$TARGET/.claude/settings.json"
+if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && ! jq empty "$SETTINGS" >/dev/null 2>&1; then
+  echo "error: $SETTINGS is not valid JSON — nothing was written." >&2
+  echo "       Fix it (jq . \"$SETTINGS\" shows where it breaks) and run setup again," >&2
+  echo "       or re-run with --force to replace it with the maruda template." >&2
+  exit 1
+fi
+
 mkdir -p "$TARGET/.claude/hooks" "$TARGET/.claude/rules"
 
 # ── Install policy ───────────────────────────
@@ -226,12 +242,21 @@ done
 ST_HOOKS="installed=$installed kept=$kept proposed=$proposed${DROPPED_HOOKS:+ (skipped: $DROPPED_HOOKS)}"
 
 # ── settings.json (create or merge hooks) ────
+# Replace $2 with $1 only when their JSON differs (key order ignored); otherwise
+# drop $1 and leave $2 byte-for-byte, so a re-run leaves no diff to commit.
+# Returns 0 when it wrote, 1 when nothing changed.
+write_json_if_changed() {
+  if [[ -f "$2" && "$(jq -S . "$1")" == "$(jq -S . "$2")" ]]; then
+    rm -f "$1"
+    return 1
+  fi
+  mv "$1" "$2"
+}
 # The settings template must only register the hooks actually installed.
-SETTINGS="$TARGET/.claude/settings.json"
 SETTINGS_SRC="$TEMPLATES/settings.json.template"
 if [[ -n "$DROPPED_HOOKS" ]]; then
   if command -v jq >/dev/null 2>&1; then
-    SETTINGS_SRC="$(mktemp)"
+    SETTINGS_SRC="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
     jq --arg drop "$DROPPED_HOOKS" '
       ($drop | split(",") | map(select(length > 0))) as $d
       | .hooks |= (with_entries(
@@ -249,7 +274,7 @@ if [[ ! -f "$SETTINGS" || "$FORCE" == "1" ]]; then
   cp "$SETTINGS_SRC" "$SETTINGS"
   ST_SETTINGS="created"
 elif command -v jq >/dev/null 2>&1; then
-  tmp="$(mktemp)"
+  tmp="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
   jq -s '
     (.[0].hooks // {}) as $cur | (.[1].hooks // {}) as $tpl |
     .[0] + {hooks: (
@@ -259,14 +284,11 @@ elif command -v jq >/dev/null 2>&1; then
       | from_entries
     )}
   ' "$SETTINGS" "$SETTINGS_SRC" >"$tmp"
-  # The merge rebuilds .hooks with sorted keys. When nothing actually changed,
-  # keep the file byte-for-byte so a re-run leaves no diff to commit.
-  if [[ "$(jq -S . "$tmp")" == "$(jq -S . "$SETTINGS")" ]]; then
-    rm -f "$tmp"
-    ST_SETTINGS="unchanged (hooks already registered)"
-  else
-    mv "$tmp" "$SETTINGS"
+  # The merge rebuilds .hooks with sorted keys; an unchanged file is left alone.
+  if write_json_if_changed "$tmp" "$SETTINGS"; then
     ST_SETTINGS="merged (existing hooks preserved)"
+  else
+    ST_SETTINGS="unchanged (hooks already registered)"
   fi
 else
   cp "$SETTINGS_SRC" "$SETTINGS.new"
@@ -277,10 +299,13 @@ fi
 # Enable the pip guard via settings env when requested
 if [[ "$GUARD_PIP" == "1" ]]; then
   if command -v jq >/dev/null 2>&1; then
-    tmp="$(mktemp)"
+    tmp="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
     jq '.env = ((.env // {}) + {DEV_SKILLS_GUARD_PIP: "1"})' "$SETTINGS" >"$tmp"
-    mv "$tmp" "$SETTINGS"
-    ST_SETTINGS="$ST_SETTINGS + pip guard enabled"
+    if write_json_if_changed "$tmp" "$SETTINGS"; then
+      ST_SETTINGS="$ST_SETTINGS + pip guard enabled"
+    else
+      ST_SETTINGS="$ST_SETTINGS + pip guard already enabled"
+    fi
   else
     echo "warn: --guard-pip needs jq to edit settings.json; add {\"env\":{\"DEV_SKILLS_GUARD_PIP\":\"1\"}} manually" >&2
   fi
@@ -293,15 +318,18 @@ fi
 ST_PLUGIN="skipped (use --plugin to pin the maruda plugin for everyone who clones this repository)"
 if [[ "$PLUGIN" == "1" ]]; then
   if command -v jq >/dev/null 2>&1; then
-    tmp="$(mktemp)"
+    tmp="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
     jq --arg ref "$PLUGIN_REF" '
       .extraKnownMarketplaces = ((.extraKnownMarketplaces // {}) + {
         northraystudio: {source: {source: "github", repo: "northraystudio/maruda", ref: $ref}}
       })
       | .enabledPlugins = ((.enabledPlugins // {}) + {"maruda@northraystudio": true})
     ' "$SETTINGS" >"$tmp"
-    mv "$tmp" "$SETTINGS"
-    ST_PLUGIN="registered (northraystudio @ $PLUGIN_REF) — each user runs: /plugin install maruda@northraystudio"
+    if write_json_if_changed "$tmp" "$SETTINGS"; then
+      ST_PLUGIN="registered (northraystudio @ $PLUGIN_REF) — each user runs: /plugin install maruda@northraystudio"
+    else
+      ST_PLUGIN="registered, unchanged (northraystudio @ $PLUGIN_REF already in settings.json) — each user runs: /plugin install maruda@northraystudio"
+    fi
   else
     ST_PLUGIN="FAILED — needs jq; add extraKnownMarketplaces + enabledPlugins to .claude/settings.json manually"
     echo "warn: --plugin needs jq to edit settings.json" >&2
@@ -401,7 +429,7 @@ else
     STACK_BLOCKS+=$'\n'
   done
 
-  tmp_claude="$(mktemp)"
+  tmp_claude="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
   {
     while IFS= read -r line; do
       if [[ "$line" == "{{STACK_BLOCKS}}" ]]; then
@@ -755,7 +783,7 @@ else
       proposed)  ci_proposed=$((ci_proposed + 1)) ;;
     esac
   }
-  tmp_wf="$(mktemp)"
+  tmp_wf="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
   render_workflow "$TEMPLATES/github/ci.yml" "$tmp_wf"
   install_file "$tmp_wf" "$TARGET/.github/workflows/ci.yml"; ci_count
   render_workflow "$TEMPLATES/github/security-scan.yml" "$tmp_wf"
@@ -790,7 +818,7 @@ if [[ "$PR_AGENT" == "1" ]]; then
       proposed)  pa_proposed=$((pa_proposed + 1)) ;;
     esac
   }
-  tmp_pa="$(mktemp)"
+  tmp_pa="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
   render_workflow "$TEMPLATES/github/pr-agent.yml" "$tmp_pa"
   install_file "$tmp_pa" "$TARGET/.github/workflows/pr-agent.yml"; pa_count
   rm -f "$tmp_pa"
@@ -981,7 +1009,7 @@ if [[ "$CI_GENERATED" == "1" ]]; then
       has_lang python && contexts="${contexts:+$contexts,}\"Python (lint, test)\""
       contexts="${contexts:+$contexts,}\"Secret Scan (Gitleaks)\",\"SAST (Semgrep)\""
       [[ -n "$NODE_AUDIT_JOB" ]] && contexts="$contexts,\"Node Dependency Audit\""
-      payload="$(mktemp)"
+      payload="$(mktemp "$TMP_DIR/tmp.XXXXXX")"
       printf '{"required_status_checks":{"strict":true,"contexts":[%s]},"enforce_admins":true,"required_pull_request_reviews":null,"restrictions":null,"allow_force_pushes":false,"allow_deletions":false}\n' "$contexts" >"$payload"
       if (cd "$TARGET" && gh api -X PUT "repos/$repo_slug/branches/$BRANCH/protection" --input "$payload" >/dev/null 2>&1); then
         ST_PROTECT="applied (required checks incl. Gitleaks / Semgrep on $BRANCH)"

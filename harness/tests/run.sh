@@ -108,6 +108,15 @@ check "flow: push trigger stays narrow (scan)"   "[[ \$(grep -cF \"epic/**\" '$F
 # #135: docs/** is a PR base only — pushes to it never trigger the workflows.
 check "flow: docs/** is a PR base, not a push trigger" "[[ \$(grep -cF \"docs/**\" '$FULL_CI') -eq 1 && \$(grep -cF \"docs/**\" '$FULL_SCAN') -eq 1 ]]"
 check "resolver: docs/ is a branch-name type"     "grep -qF -- '- Docs: \`docs/<id>-<short-description>\`' '$ROOT/skills/gh-issue-resolver/SKILL.md'"
+# #87: an agreed-plan marker counts only from a commenter with write access, in every
+# skill that reads a plan from Issue comments; marked comments not kept are reported.
+for sk in gh-issue-resolver gh-batch-runner gh-pr-reviewer; do
+  f="$ROOT/skills/$sk/SKILL.md"
+  check "$sk: plan author's permission is looked up" "grep -qF 'gh api repos/{owner}/{repo}/collaborators/<login>/permission --jq .permission' '$f'"
+  check "$sk: only admin/maintain/write count"        "grep -qF 'Only a commenter with write access counts.' '$f' && grep -qF '\`admin\`, \`maintain\` or \`write\`' '$f'"
+  check "$sk: author_association is ruled out"       "grep -qE 'never (fall back to |use ).author_association.|.author_association. is never used' '$f'"
+  check "$sk: marked comments not kept are reported"  "grep -qF 'Report every marked comment that was not' '$f'"
+done
 check "flow: default is individual in CLAUDE.md" "grep -q 'Default flow for several Issues at once: \`individual\`' '$WORK/full/CLAUDE.md'"
 check "flow: default integration = --branch"     "grep -q 'PR integration branch: \`main\`' '$WORK/full/CLAUDE.md'"
 check "flow: checklist reports flow"             "grep -q 'flow:.*integration branch: main | default: individual' '$WORK/full.out'"
@@ -718,6 +727,46 @@ if command -v jq >/dev/null 2>&1; then
 fi
 check "plugin: rejects --plugin with --with-skills" \
   "! bash '$SETUP' --target '$WORK/plugin' --minimal --plugin --with-skills >/dev/null 2>&1"
+
+# ── 10.5 settings.json: unchanged stays byte-identical, broken stops early, no temp files (#86) ──
+if command -v jq >/dev/null 2>&1; then
+  # A re-run with the same flags writes nothing when the content is the same,
+  # whatever formatting the file has (here: one line), and says so.
+  for flag in --plugin --guard-pip; do
+    SJ="$WORK/sj${flag//-/}"
+    mkdir -p "$SJ"
+    bash "$SETUP" --target "$SJ" --minimal "$flag" >/dev/null 2>&1
+    jq -c . "$SJ/.claude/settings.json" >"$SJ/one" && mv "$SJ/one" "$SJ/.claude/settings.json"
+    cp "$SJ/.claude/settings.json" "$SJ/before"
+    bash "$SETUP" --target "$SJ" --minimal "$flag" >"$SJ/out" 2>&1
+    check "settings.json: re-run with $flag leaves it byte-identical" "cmp -s '$SJ/before' '$SJ/.claude/settings.json'"
+    check "settings.json: re-run with $flag reports unchanged" "grep -q 'settings:   unchanged' '$SJ/out'"
+  done
+  check "settings.json: unchanged --plugin says so" "grep -q 'plugin:     registered, unchanged' '$WORK/sjplugin/out'"
+  check "settings.json: unchanged --guard-pip says so" "grep -q 'pip guard already enabled' '$WORK/sjguardpip/out'"
+
+  # A broken settings.json stops the installer before it writes anything.
+  BJ="$WORK/brokenjson"
+  mkdir -p "$BJ/.claude"
+  printf '{ "hooks": ' >"$BJ/.claude/settings.json"
+  cp "$BJ/.claude/settings.json" "$BJ/before"
+  check "settings.json: broken JSON exits non-zero" "! bash '$SETUP' --target '$BJ' --minimal >'$BJ/out' 2>&1"
+  check "settings.json: broken JSON names the file" "grep -qF '$BJ/.claude/settings.json is not valid JSON' '$BJ/out'"
+  check "settings.json: broken JSON is left as it was" "cmp -s '$BJ/before' '$BJ/.claude/settings.json'"
+  check "settings.json: broken JSON — no hooks written" "[[ ! -e '$BJ/.claude/hooks' ]]"
+  check "settings.json: --force still replaces a broken one" \
+    "bash '$SETUP' --target '$BJ' --minimal --force >/dev/null 2>&1 && jq -e '.hooks' '$BJ/.claude/settings.json'"
+fi
+
+# The installer leaves no temporary file behind, on success and on failure.
+TD="$WORK/tmpdir"; mkdir -p "$TD" "$WORK/tmpclean"
+TMPDIR="$TD" bash "$SETUP" --target "$WORK/tmpclean" --langs go --no-format-hook --plugin --guard-pip --pr-agent >/dev/null 2>&1
+check "setup: no temp files left after a run" "[[ -z \"\$(ls -A '$TD')\" ]]"
+if command -v jq >/dev/null 2>&1; then
+  mkdir -p "$WORK/tmpfail/.claude"; printf '{' >"$WORK/tmpfail/.claude/settings.json"
+  TMPDIR="$TD" bash "$SETUP" --target "$WORK/tmpfail" --minimal >/dev/null 2>&1 || true
+  check "setup: no temp files left after a failed run" "[[ -z \"\$(ls -A '$TD')\" ]]"
+fi
 
 # ── 11. Legacy cycle rule is called out ──────
 # The installer never deletes files it did not write; it must say so instead.
