@@ -766,6 +766,11 @@ if command -v jq >/dev/null 2>&1; then
       check "settings.json: the outside file is untouched ${force:-(no --force)}, $kind (#145)" "[[ \"\$(cat '$OUT/settings.json')\" == '{\"outside\":true}' && ! -e '$OUT/hooks' ]]"
     done
   done
+  # A plain layout (no links) never calls realpath: a re-run works where it is missing or broken.
+  NR="$WORK/norealpath"; mkdir -p "$NR/.claude" "$WORK/brokenrealpath"
+  printf '{}\n' >"$NR/.claude/settings.json"
+  printf '#!/bin/sh\nexit 1\n' >"$WORK/brokenrealpath/realpath"; chmod +x "$WORK/brokenrealpath/realpath"
+  check "settings.json: no links — setup runs without a working realpath (#145)" "PATH='$WORK/brokenrealpath':\"\$PATH\" bash '$SETUP' --target '$NR' --minimal --plugin >/dev/null 2>&1 && jq -e '.enabledPlugins' '$NR/.claude/settings.json' >/dev/null"
   SD="$WORK/sjdangle"; mkdir -p "$SD/.claude"; ln -s "$WORK/nowhere/settings.json" "$SD/.claude/settings.json"
   check "settings.json: a dangling link is refused, nothing created (#145)" "! bash '$SETUP' --target '$SD' --minimal >/dev/null 2>&1 && [[ ! -e '$WORK/nowhere' && ! -e '$SD/.claude/hooks' ]]"
 fi

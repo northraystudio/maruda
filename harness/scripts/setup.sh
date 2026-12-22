@@ -199,9 +199,14 @@ fi
 # symlinked .claude — is written at its target. Allow that only inside the
 # project; a link to a file elsewhere (~/.claude/settings.json, a dotfiles repo)
 # is never written. A link that cannot be resolved is refused the same way.
+# Only links are resolved, so a plain layout never needs realpath.
 TARGET_REAL="$(cd "$TARGET" && pwd -P)"
 for p in "$TARGET/.claude" "$SETTINGS"; do
-  [[ -e "$p" || -L "$p" ]] || continue
+  [[ -L "$p" ]] || continue
+  if ! command -v realpath >/dev/null 2>&1; then
+    echo "error: $p is a symbolic link and realpath is not installed to check where it leads — nothing was written." >&2
+    exit 1
+  fi
   real="$(realpath "$p" 2>/dev/null)" || real=""
   case "$real" in
     "$TARGET_REAL" | "$TARGET_REAL"/*) ;;
