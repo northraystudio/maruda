@@ -195,6 +195,25 @@ if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && !
   exit 1
 fi
 
+# settings.json is written in place (#145), so a symlinked settings.json — or a
+# symlinked .claude — is written at its target. Allow that only inside the
+# project; a link to a file elsewhere (~/.claude/settings.json, a dotfiles repo)
+# is never written. A link that cannot be resolved is refused the same way.
+TARGET_REAL="$(cd "$TARGET" && pwd -P)"
+for p in "$TARGET/.claude" "$SETTINGS"; do
+  [[ -e "$p" || -L "$p" ]] || continue
+  real="$(realpath "$p" 2>/dev/null)" || real=""
+  case "$real" in
+    "$TARGET_REAL" | "$TARGET_REAL"/*) ;;
+    *)
+      echo "error: $p resolves outside the project (${real:-unresolvable}) — nothing was written." >&2
+      echo "       setup only writes inside $TARGET. Replace the link with a regular file or directory," >&2
+      echo "       or update the file it points to yourself." >&2
+      exit 1
+      ;;
+  esac
+done
+
 mkdir -p "$TARGET/.claude/hooks" "$TARGET/.claude/rules"
 
 # ── Install policy ───────────────────────────

@@ -749,12 +749,25 @@ if command -v jq >/dev/null 2>&1; then
   bash "$SETUP" --target "$PM" --minimal --plugin >/dev/null 2>&1
   check "settings.json: rewritten, still has the new content (#145)" "jq -e '.enabledPlugins' '$PM/.claude/settings.json' >/dev/null"
   check "settings.json: rewritten, mode kept at 640 (#145)" "[[ \"\$(mode_of '$PM/.claude/settings.json')\" == 640 ]]"
-  SL="$WORK/sjlink"; mkdir -p "$SL/.claude" "$WORK/sjlinkreal"
-  printf '{}\n' >"$WORK/sjlinkreal/settings.json"
-  ln -s "$WORK/sjlinkreal/settings.json" "$SL/.claude/settings.json"
+  # A symlink inside the project is followed; one that leads outside is never written.
+  SL="$WORK/sjlink"; mkdir -p "$SL/.claude" "$SL/config"
+  printf '{}\n' >"$SL/config/settings.json"
+  ln -s ../config/settings.json "$SL/.claude/settings.json"
   bash "$SETUP" --target "$SL" --minimal --plugin >/dev/null 2>&1
   check "settings.json: a symlink stays a symlink (#145)" "[[ -L '$SL/.claude/settings.json' ]]"
-  check "settings.json: the symlink's target gets the new content (#145)" "jq -e '.enabledPlugins and .hooks' '$WORK/sjlinkreal/settings.json' >/dev/null"
+  check "settings.json: the in-project target gets the new content (#145)" "jq -e '.enabledPlugins and .hooks' '$SL/config/settings.json' >/dev/null"
+  for kind in file dir; do
+    SO="$WORK/sjout-$kind"; OUT="$WORK/sjoutside-$kind"; mkdir -p "$SO" "$OUT"
+    printf '{"outside":true}\n' >"$OUT/settings.json"
+    if [[ "$kind" == file ]]; then mkdir -p "$SO/.claude"; ln -s "$OUT/settings.json" "$SO/.claude/settings.json"
+    else ln -s "$OUT" "$SO/.claude"; fi
+    for force in "" --force; do
+      check "settings.json: a $kind link outside the project fails ${force:-(no --force)} (#145)" "! bash '$SETUP' --target '$SO' --minimal --plugin $force >'$WORK/sjout.err' 2>&1 && grep -q 'resolves outside the project' '$WORK/sjout.err'"
+      check "settings.json: the outside file is untouched ${force:-(no --force)}, $kind (#145)" "[[ \"\$(cat '$OUT/settings.json')\" == '{\"outside\":true}' && ! -e '$OUT/hooks' ]]"
+    done
+  done
+  SD="$WORK/sjdangle"; mkdir -p "$SD/.claude"; ln -s "$WORK/nowhere/settings.json" "$SD/.claude/settings.json"
+  check "settings.json: a dangling link is refused, nothing created (#145)" "! bash '$SETUP' --target '$SD' --minimal >/dev/null 2>&1 && [[ ! -e '$WORK/nowhere' && ! -e '$SD/.claude/hooks' ]]"
 fi
 
 # The installer leaves no temporary file behind, on success and on failure.
