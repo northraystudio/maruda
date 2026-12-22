@@ -819,6 +819,18 @@ if command -v jq >/dev/null 2>&1; then
   LN="$WORK/linknoci"; mkdir -p "$LN/real/rules" "$LN/.claude" "$WORK/sharedgh"
   ln -s "$WORK/sharedgh" "$LN/.github"; ln -s ../real/rules "$LN/.claude/rules"
   check "outside links: .github does not matter with --no-ci (#148)" "bash '$SETUP' --target '$LN' --langs go --no-ci >/dev/null 2>&1 && [[ -z \"\$(ls -A '$WORK/sharedgh')\" ]]"
+  LU="$WORK/linkunused"; mkdir -p "$LU/.claude" "$WORK/sharedhooks" "$WORK/sharedrules"
+  ln -s "$WORK/sharedhooks" "$LU/.claude/hooks"; ln -s "$WORK/sharedrules" "$LU/.claude/rules"
+  printf '.env\n.env.*\n!.env.example\n' >"$WORK/sharedignore"; ln -s "$WORK/sharedignore" "$LU/.gitignore"
+  check "outside links: unselected hooks and rules, and a complete .gitignore, do not matter (#148)" "bash '$SETUP' --target '$LU' --minimal --no-rules --no-format-hook --no-bash-guard --no-guidance-hooks >/dev/null 2>&1 && [[ -z \"\$(ls -A '$WORK/sharedhooks' '$WORK/sharedrules' | grep -v : )\" && \$(wc -l <'$WORK/sharedignore') -eq 3 ]]"
+  printf '!.env.example\n.env\n.env.*\n' >"$WORK/sharedignore"
+  check "outside links: a .gitignore whose order needs a fix is refused (#148)" "! bash '$SETUP' --target '$LU' --minimal --no-rules --no-format-hook --no-bash-guard --no-guidance-hooks >/dev/null 2>&1 && [[ \$(wc -l <'$WORK/sharedignore') -eq 3 ]]"
+  # cp into a directory standing where a file belongs would follow a link inside it.
+  LD="$WORK/linkindir"; mkdir -p "$LD/.claude/hooks/pre-bash-guard.sh" "$LD/CLAUDE.md.new"
+  echo outside >"$WORK/indir"; ln -s "$WORK/indir" "$LD/.claude/hooks/pre-bash-guard.sh/pre-bash-guard.sh"
+  check "outside links: a directory in place of a hook is refused (#148)" "! bash '$SETUP' --target '$LD' --minimal >/dev/null 2>&1 && [[ \"\$(cat '$WORK/indir')\" == outside && ! -e '$LD/.claude/settings.json' ]]"
+  rm -rf "$LD/.claude"; echo mine >"$LD/CLAUDE.md"
+  check "outside links: a directory in place of a .new file is refused (#148)" "! bash '$SETUP' --target '$LD' --langs go >/dev/null 2>&1 && [[ -z \"\$(ls -A '$LD/CLAUDE.md.new')\" ]]"
   check "outside links: a directory link inside the project is followed (#148)" "[[ -L '$LN/.claude/rules' && -f '$LN/real/rules/go.md' ]]"
 
   # Valid JSON that is not exactly one object would make the merge drop everything (#144).
