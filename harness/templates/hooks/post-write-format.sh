@@ -79,7 +79,7 @@ format_js_ts() {
 case "$file" in
   *.go)  format_go "$file" ;;
   *.py)  format_py "$file" ;;
-  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.json|*.md)
+  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.json|*.md|*.vue|*.css|*.scss|*.less)
          format_js_ts "$file" ;;
 esac
 exit 0

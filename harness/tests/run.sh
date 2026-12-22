@@ -446,6 +446,14 @@ if command -v jq >/dev/null 2>&1; then
   check "format: root-level project unchanged (uv run, root prettier)" "[[ \"\$(fmtn flat flat/s.py)\" == 'uv run $FN/flat/s.py' && \"\$(fmtn flat flat/b.ts)\" == 'local flat/node_modules/.bin/prettier $FN/flat/b.ts' ]]"
   check "format: a nested pyproject.toml never moves uv off the root" "[[ \"\$(fmtn flat flat/libs/foo/n.py)\" == 'uv run $FN/flat/libs/foo/n.py' ]]"
   check "format: a subproject without its own ruff is never synced" "[[ \"\$(fmtn up/mono up/mono/libs/fixture/f.py)\" == 'global-ruff $FN/up/mono/libs/fixture/f.py' ]]"
+  for ext in vue css scss less; do
+    printf 'x\n' >"$FN/up/mono/frontend/src/c.$ext"
+    check "format: .$ext goes to frontend/'s prettier (#140)" "[[ \"\$(fmtn up/mono up/mono/frontend/src/c.$ext)\" == 'local up/mono/frontend/node_modules/.bin/prettier $FN/up/mono/frontend/src/c.$ext' ]]"
+  done
+  for ext in html yml yaml; do
+    printf 'x\n' >"$FN/up/mono/frontend/src/c.$ext"
+    check "format: .$ext is left alone (#140)" "[[ -z \"\$(fmtn up/mono up/mono/frontend/src/c.$ext)\" ]]"
+  done
   check "format: nothing under the root — global tools, never above the root" "[[ \"\$(fmtn up/mono up/mono/docs/x.py)\" == 'global-ruff $FN/up/mono/docs/x.py' && \"\$(fmtn up/mono up/mono/docs/y.md)\" == 'global-prettier $FN/up/mono/docs/y.md' ]]"
 fi
 
