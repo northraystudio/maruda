@@ -190,7 +190,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 # drop the hooks and settings, and a half-installed harness with hooks on disk but
 # unregistered is worse than none.
 SETTINGS="$TARGET/.claude/settings.json"
-if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && ! jq -s -e 'length == 1 and (.[0] | type) == "object"' "$SETTINGS" >/dev/null 2>&1; then
+if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && ! jq -s -e 'length == 0 or (length == 1 and (.[0] == null or (.[0] | type) == "object"))' "$SETTINGS" >/dev/null 2>&1; then
   echo "error: $SETTINGS is not valid JSON, or not exactly one JSON object — nothing was written." >&2
   echo "       Fix it (jq . \"$SETTINGS\" shows where it breaks) and run setup again," >&2
   echo "       or re-run with --force to replace it with the maruda template." >&2
