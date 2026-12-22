@@ -197,31 +197,135 @@ if [[ -f "$SETTINGS" && "$FORCE" != "1" ]] && command -v jq >/dev/null 2>&1 && !
   exit 1
 fi
 
-# settings.json is written in place (#145), so a symlinked settings.json — or a
-# symlinked .claude — is written at its target. Allow that only inside the
-# project; a link to a file elsewhere (~/.claude/settings.json, a dotfiles repo)
-# is never written. A link that cannot be resolved is refused the same way.
-# Only links are resolved, so a plain layout never needs realpath.
-TARGET_REAL="$(cd "$TARGET" && pwd -P)"
-for p in "$TARGET/.claude" "$SETTINGS"; do
-  [[ -L "$p" ]] || continue
+# ── Component selection ──────────────────────
+HOOK_FILES=()
+DROPPED_HOOKS=""
+if [[ "$NO_FORMAT_HOOK" == "1" ]]; then DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}post-write-format.sh"; else HOOK_FILES+=(post-write-format.sh); fi
+if [[ "$NO_BASH_GUARD" == "1" ]]; then DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}pre-bash-guard.sh"; else HOOK_FILES+=(pre-bash-guard.sh); fi
+if [[ "$NO_GUIDANCE_HOOKS" == "1" ]]; then
+  DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}stop-suggest-cycle.sh,session-start-context.sh"
+else
+  HOOK_FILES+=(stop-suggest-cycle.sh session-start-context.sh)
+fi
+
+RULE_FILES=()
+if [[ "$NO_RULES" != "1" ]]; then
+  RULE_FILES=(maruda-cycle.md coding-principles.md)
+  has_lang go && RULE_FILES+=(go.md)
+  has_lang python && RULE_FILES+=(python.md)
+  if has_lang typescript || has_lang javascript; then RULE_FILES+=(typescript.md); fi
+fi
+
+SEMGREP_RULE_FILES=()
+for f in "$SHARED_RULES"/*.yml "$SHARED_RULES"/*.yaml; do
+  [[ -f "$f" ]] || continue
+  case "$f" in *.test.yml|*.test.yaml) continue ;; esac  # a YAML fixture, not a rule
+  SEMGREP_RULE_FILES+=("$f")
+done
+
+# Secrets first, then the dependency directories of the chosen languages —
+# things no project commits. Build output and editor files are the project's call.
+GITIGNORE_PATTERNS=('.env' '.env.*' '!.env.example')
+if has_lang typescript || has_lang javascript; then GITIGNORE_PATTERNS+=('node_modules/'); fi
+if has_lang python; then GITIGNORE_PATTERNS+=('.venv/' '__pycache__/'); fi
+last_line_of() { tr -d '\r' <"$TARGET/.gitignore" | grep -nxF -- "$1" | tail -n1 | cut -d: -f1 || true; }
+gitignore_complete() { # true when the .env guard below has no line to add
+  local lines pat last_glob last_neg
+  [[ -f "$TARGET/.gitignore" ]] || return 1
+  lines="$(tr -d '\r' <"$TARGET/.gitignore")"
+  for pat in "${GITIGNORE_PATTERNS[@]}"; do grep -qxF -- "$pat" <<<"$lines" || return 1; done
+  last_glob="$(last_line_of '.env.*')"; last_neg="$(last_line_of '!.env.example')"
+  [[ "${last_neg:-0}" -ge "${last_glob:-0}" ]]
+}
+
+# ── Never write outside the project (#145, #148) ──
+# cp, >, >> and mkdir -p all follow symbolic links, so a link in the project that
+# leads elsewhere (~/.claude/settings.json, a dotfiles repo) would have setup write
+# there. List everything this run writes and check it all before the first write.
+# A new write below needs an entry here; harness/tests/run.sh links every file a
+# full install creates to the outside and fails when one is missing.
+# What this run does not write is not checked: it may lead anywhere.
+WRITE_PATHS=("$SETTINGS")
+# Mirrors install_file: an existing file is not written without --force, only
+# proposed next to it, so its own link is harmless — its directory still counts.
+will_install() { # $1 dst
+  if [[ ! -f "$1" || "$FORCE" == "1" ]]; then
+    WRITE_PATHS+=("$1")
+  else
+    WRITE_PATHS+=("$1.new")
+  fi
+}
+for f in "${HOOK_FILES[@]:-}"; do [[ -z "$f" ]] || will_install "$TARGET/.claude/hooks/$f"; done
+for f in "${RULE_FILES[@]:-}"; do [[ -z "$f" ]] || will_install "$TARGET/.claude/rules/$f"; done
+command -v jq >/dev/null 2>&1 || WRITE_PATHS+=("$SETTINGS.new")
+if [[ "$MINIMAL" != "1" ]]; then
+  will_install "$TARGET/CLAUDE.md"
+  if [[ "$NO_CI" != "1" ]]; then
+    will_install "$TARGET/.github/workflows/ci.yml"
+    will_install "$TARGET/.github/workflows/security-scan.yml"
+    will_install "$TARGET/.gitleaks.toml"
+    will_install "$TARGET/.semgrepignore"
+    for f in "${SEMGREP_RULE_FILES[@]:-}"; do [[ -z "$f" ]] || will_install "$TARGET/.semgrep/maruda/$(basename "$f")"; done
+  fi
+fi
+if [[ "$PR_AGENT" == "1" ]]; then
+  will_install "$TARGET/.github/workflows/pr-agent.yml"
+  will_install "$TARGET/.pr_agent.toml"
+fi
+if [[ "$NO_ENV_GUARD" != "1" ]]; then
+  gitignore_complete || WRITE_PATHS+=("$TARGET/.gitignore")
+  [[ -f "$TARGET/.env.example" ]] || WRITE_PATHS+=("$TARGET/.env.example")
+fi
+if [[ "$PR_AGENT" == "1" || ( "$MINIMAL" != "1" && "$NO_CI" != "1" ) ]]; then
+  # An existing checklist is kept; only missing PR Agent items are appended.
+  if [[ ! -f "$TARGET/docs/harness-checklist.md" || "$FORCE" == "1" ]] ||
+    { [[ "$PR_AGENT" == "1" ]] && ! grep -q OPENAI_KEY "$TARGET/docs/harness-checklist.md"; }; then
+    WRITE_PATHS+=("$TARGET/docs/harness-checklist.md")
+  fi
+fi
+
+# Only links are resolved, so a plain layout never needs realpath. A link that
+# cannot be resolved is refused the same way as one that leads outside.
+refuse_outside_link() { # $1 path; exits when it is a link that leaves the project
+  local real root
+  [[ -L "$1" ]] || return 0
   if ! command -v realpath >/dev/null 2>&1; then
-    echo "error: $p is a symbolic link and realpath is not installed to check where it leads — nothing was written." >&2
+    echo "error: $1 is a symbolic link and realpath is not installed to check where it leads — nothing was written." >&2
     exit 1
   fi
-  real="$(realpath "$p" 2>/dev/null)" || real=""
+  real="$(realpath "$1" 2>/dev/null)" || real=""
+  # realpath on both sides: on a case-insensitive disk `pwd -P` keeps the case as typed.
+  root="$(realpath "$TARGET")"
   case "$real" in
-    "$TARGET_REAL" | "$TARGET_REAL"/*) ;;
+    "$root" | "$root"/*) ;;
     *)
-      echo "error: $p resolves outside the project (${real:-unresolvable}) — nothing was written." >&2
+      echo "error: $1 resolves outside the project (${real:-unresolvable}) — nothing was written." >&2
       echo "       setup only writes inside $TARGET. Replace the link with a regular file or directory," >&2
       echo "       or update the file it points to yourself." >&2
       exit 1
       ;;
   esac
+}
+refuse_outside_path() { # $1 path; checks it, then every directory up to the project root
+  local p="$1"
+  while [[ "$p" != "$TARGET" ]]; do
+    refuse_outside_link "$p"
+    p="${p%/*}"
+  done
+}
+for f in "${WRITE_PATHS[@]}"; do
+  refuse_outside_path "$f"
+  # cp into a directory writes inside it, through any link found there.
+  if [[ -e "$f" && ! -f "$f" ]]; then
+    echo "error: $f exists and is not a regular file — nothing was written." >&2
+    exit 1
+  fi
 done
+[[ "$WITH_SKILLS" != "1" ]] || refuse_outside_path "$TARGET/.claude/skills"
 
-mkdir -p "$TARGET/.claude/hooks" "$TARGET/.claude/rules"
+mkdir -p "$TARGET/.claude"
+[[ ${#HOOK_FILES[@]} -eq 0 ]] || mkdir -p "$TARGET/.claude/hooks"
+[[ ${#RULE_FILES[@]} -eq 0 ]] || mkdir -p "$TARGET/.claude/rules"
 
 # ── Install policy ───────────────────────────
 # Existing files are never overwritten (except --force). When the incoming
@@ -244,17 +348,7 @@ install_file() { # $1 src, $2 dst → sets INSTALL_RESULT: installed | kept | pr
   fi
 }
 
-# ── Hooks (per-component selection) ──────────
-HOOK_FILES=()
-DROPPED_HOOKS=""
-if [[ "$NO_FORMAT_HOOK" == "1" ]]; then DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}post-write-format.sh"; else HOOK_FILES+=(post-write-format.sh); fi
-if [[ "$NO_BASH_GUARD" == "1" ]]; then DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}pre-bash-guard.sh"; else HOOK_FILES+=(pre-bash-guard.sh); fi
-if [[ "$NO_GUIDANCE_HOOKS" == "1" ]]; then
-  DROPPED_HOOKS="${DROPPED_HOOKS:+$DROPPED_HOOKS,}stop-suggest-cycle.sh,session-start-context.sh"
-else
-  HOOK_FILES+=(stop-suggest-cycle.sh session-start-context.sh)
-fi
-
+# ── Hooks ────────────────────────────────────
 installed=0 kept=0 proposed=0
 for f in "${HOOK_FILES[@]:-}"; do
   [[ -z "$f" ]] && continue
@@ -373,10 +467,6 @@ fi
 if [[ "$NO_RULES" == "1" ]]; then
   ST_RULES="skipped (--no-rules)"
 else
-  RULE_FILES=(maruda-cycle.md coding-principles.md)
-  has_lang go && RULE_FILES+=(go.md)
-  has_lang python && RULE_FILES+=(python.md)
-  if has_lang typescript || has_lang javascript; then RULE_FILES+=(typescript.md); fi
   rules_installed=0 rules_kept=0 rules_proposed=0
   for f in "${RULE_FILES[@]}"; do
     install_file "$TEMPLATES/rules/$f" "$TARGET/.claude/rules/$f"
@@ -828,9 +918,8 @@ else
   # picks them up from .semgrep/maruda/. Only rule files are copied: fixtures
   # stay in maruda (tested by semgrep-rules.yml), so a project's own linters,
   # tests and gitleaks never see the intentionally vulnerable code.
-  for rule_file in "$SHARED_RULES"/*.yml "$SHARED_RULES"/*.yaml; do
-    [[ -f "$rule_file" ]] || continue  # a checkout without skills/ ships no shared rules
-    case "$rule_file" in *.test.yml|*.test.yaml) continue ;; esac  # a YAML fixture, not a rule
+  for rule_file in "${SEMGREP_RULE_FILES[@]:-}"; do
+    [[ -n "$rule_file" ]] || continue  # a checkout without skills/ ships no shared rules
     mkdir -p "$TARGET/.semgrep/maruda"
     install_file "$rule_file" "$TARGET/.semgrep/maruda/$(basename "$rule_file")"; ci_count
   done
@@ -899,11 +988,6 @@ if [[ "$NO_ENV_GUARD" == "1" ]]; then
   ST_ENV="skipped (--no-env-guard)"
 else
 env_notes=""
-# Secrets first, then the dependency directories of the chosen languages —
-# things no project commits. Build output and editor files are the project's call.
-GITIGNORE_PATTERNS=('.env' '.env.*' '!.env.example')
-if has_lang typescript || has_lang javascript; then GITIGNORE_PATTERNS+=('node_modules/'); fi
-if has_lang python; then GITIGNORE_PATTERNS+=('.venv/' '__pycache__/'); fi
 gitignore_existed=1
 [[ -f "$TARGET/.gitignore" ]] || { gitignore_existed=0; : >"$TARGET/.gitignore"; }
 added=0
@@ -924,7 +1008,6 @@ done
 # `!.env.example` (an existing negation, then `.env.*` appended above, or an
 # existing file in that order), .env.example is ignored. Repeat the negation
 # at the end rather than reorder or delete the user's lines.
-last_line_of() { tr -d '\r' <"$TARGET/.gitignore" | grep -nxF -- "$1" | tail -n1 | cut -d: -f1 || true; }
 last_glob="$(last_line_of '.env.*')"; last_neg="$(last_line_of '!.env.example')"
 if [[ -n "$last_glob" && "${last_neg:-0}" -lt "$last_glob" ]]; then
   if [[ -n "$(tail -c1 "$TARGET/.gitignore")" ]]; then printf '\n' >>"$TARGET/.gitignore"; fi
