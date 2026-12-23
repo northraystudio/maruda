@@ -127,7 +127,7 @@ CI のツールと action の版は固定（`@latest` なし）。ローカル�
 | ファイル | フォーマッタ |
 | --- | --- |
 | `.go` | `goimports`、なければ `gofmt` |
-| `.py` | いちばん近いサブディレクトリの `.venv/bin/ruff`。プロジェクトのルートでは `uv run ruff`。なければ `PATH` の `ruff` か `black` |
+| `.py` | いちばん近い `.venv/bin/ruff`、なければ `PATH` の `ruff` か `black`。`uv run` は使わないので、uv のプロジェクトは `uv sync` で ruff が入ってから整形される |
 | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` `.json` `.md` `.vue` `.css` `.scss` `.less` | いちばん近い `node_modules/.bin/prettier`、なければ `PATH` の `prettier` |
 
 ファイルのあるディレクトリからプロジェクトのルートまで上へ探すので、`backend/` と

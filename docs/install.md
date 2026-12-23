@@ -139,7 +139,7 @@ What the format hook formats, on every Write/Edit:
 | Files | Formatter |
 | --- | --- |
 | `.go` | `goimports`, else `gofmt` |
-| `.py` | The nearest subdirectory's `.venv/bin/ruff`; at the project root, `uv run ruff`; else `ruff` or `black` on `PATH` |
+| `.py` | The nearest `.venv/bin/ruff`, else `ruff` or `black` on `PATH`. Never `uv run`, so a uv project is formatted once `uv sync` has installed ruff |
 | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` `.json` `.md` `.vue` `.css` `.scss` `.less` | The nearest `node_modules/.bin/prettier`, else `prettier` on `PATH` |
 
 "Nearest" is searched from the file's own directory up to the project root, so `backend/`
