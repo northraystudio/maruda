@@ -134,6 +134,17 @@ With `--pr-agent`:
 CI tool and action versions are pinned (no `@latest`); the local format hook
 only runs project-installed formatters and never downloads code.
 
+What the format hook formats, on every Write/Edit:
+
+| Files | Formatter |
+| --- | --- |
+| `.go` | `goimports`, else `gofmt` |
+| `.py` | The nearest subdirectory's `.venv/bin/ruff`; at the project root, `uv run ruff`; else `ruff` or `black` on `PATH` |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` `.json` `.md` `.vue` `.css` `.scss` `.less` | The nearest `node_modules/.bin/prettier`, else `prettier` on `PATH` |
+
+"Nearest" is searched from the file's own directory up to the project root, so `backend/`
+and `frontend/` can each keep their own. `.html` and `.yaml` / `.yml` are left alone.
+
 ## Flags
 
 `setup.sh --help` is the source of truth; this is the map.
@@ -173,6 +184,17 @@ alongside as `<file>.new` (pacman `.pacnew` style) — review with
 Identical files clear stale `.new` proposals; `--force` overwrites outright.
 `settings.json` is the exception: its hooks are merged automatically (existing
 entries preserved). The final checklist lists every proposed file.
+
+`setup.sh` stops before writing anything when:
+
+- a path it would write, or a directory above it, is a symbolic link that leads outside
+  the project (or cannot be resolved) — **even with `--force`**. Links to what it does not
+  write are ignored: a component you did not select, or an existing `CLAUDE.md` that only
+  gets a `.new` beside it
+- something other than a regular file, such as a directory, stands where it would write a
+  file — also with `--force`
+- `settings.json` is broken, or not exactly one JSON object. `--force` replaces it (this
+  check needs `jq`)
 
 ## Gate maturity ladder
 

@@ -159,7 +159,9 @@ Four rules keep that line where it is:
 - **Diagnosis and review are read-only.** Reports, findings and Issues are the
   only output.
 - **Implementation needs an agreed plan** — the comment `gh-issue-planner` posts
-  on the Issue. The resolver never widens scope beyond it.
+  on the Issue. Only a comment by someone with write access to the repository
+  counts, so a plan posted by a GitHub App is not picked up. The resolver
+  never widens scope beyond it.
 - **Autonomy is bounded by attribution.** `gh-issue-resolver` fixes only what
   its own change broke. Findings that predate the change go to
   `report-to-issues`, never into the same PR.
@@ -188,7 +190,20 @@ maruda does not need maruda-office.
 | Batches | `gh-batch-runner` on `epic/**`, by hand | Its own Epics on `office/epic/**` |
 
 **Using maruda alone.** Everything in this README is all you need; nothing checks for
-maruda-office.
+maruda-office. maruda alone does not run unattended, but once you have approved a plan the
+rest needs little from you:
+
+| Step | With maruda alone |
+| --- | --- |
+| File the Issue, agree on the plan | **You** approve each |
+| Implement → test → review → open the PR → verify | The agent, in your session. It stops when the plan turns out wrong or its fixes do not converge |
+| Merge | **You** |
+
+To get through several Issues, approve their plans first, then set a `/goal` (see the Tips
+in [Quick start](#quick-start)). Claude Code's own permission mode decides how often it asks
+before running a command; it does not replace the approvals above. `--unattended` is for a
+caller you write yourself: it reads and writes files only, and the caller fetches the Issue,
+commits and opens the PR.
 
 **Using maruda-office (once it is released).** It does not run without maruda: it loads maruda as a plugin
 pinned at a release tag (or a commit) and calls
