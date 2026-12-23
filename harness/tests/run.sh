@@ -420,31 +420,40 @@ fi
 
 # #134: a subproject's own formatter (backend/.venv/bin/ruff, frontend/node_modules/.bin/prettier)
 # is used, so backend/ (uv) and frontend/ (pnpm) with nothing at the root are formatted too —
-# never one shipped inside node_modules/.venv/vendor, never `uv run` in a subdirectory (it
-# would create or sync that environment), and the root-level layout is unchanged.
+# never one shipped inside node_modules/.venv/vendor. #152: never `uv run`, at the root
+# either — it downloads ruff and creates .venv and uv.lock.
 FN="$WORK/fmtnear"
 mkdir -p "$FN/bin" "$FN/up/mono/backend/app" "$FN/up/mono/backend/.venv/bin" "$FN/up/mono/frontend/node_modules/.bin" \
   "$FN/up/mono/frontend/src" "$FN/up/mono/docs" "$FN/up/mono/libs/fixture" "$FN/up/.venv/bin" \
-  "$FN/up/mono/frontend/node_modules/evil/node_modules/.bin" "$FN/flat/node_modules/.bin" "$FN/flat/libs/foo"
+  "$FN/up/mono/frontend/node_modules/evil/node_modules/.bin" "$FN/flat/node_modules/.bin" "$FN/flat/libs/foo" \
+  "$FN/flat/.venv/bin" "$FN/fresh" "$FN/blackbin"
 # uv records the call; a global ruff/prettier record "global"; each local tool records its own path.
 printf '#!/usr/bin/env bash\necho "uv $1 ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/uv"
 printf '#!/usr/bin/env bash\necho "global-ruff ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/ruff"
 printf '#!/usr/bin/env bash\necho "global-prettier ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/bin/prettier"
 for t in up/mono/backend/.venv/bin/ruff up/.venv/bin/ruff up/mono/frontend/node_modules/.bin/prettier \
-         up/mono/frontend/node_modules/evil/node_modules/.bin/prettier flat/node_modules/.bin/prettier; do
+         up/mono/frontend/node_modules/evil/node_modules/.bin/prettier flat/node_modules/.bin/prettier flat/.venv/bin/ruff; do
   printf '#!/usr/bin/env bash\necho "local %s ${@: -1}" >>"%s/calls"\n' "$t" "$FN" >"$FN/$t"; chmod +x "$FN/$t"
 done
 chmod +x "$FN/bin/"*
-: >"$FN/flat/uv.lock"; : >"$FN/flat/libs/foo/pyproject.toml"; : >"$FN/up/mono/libs/fixture/pyproject.toml"; : >"$FN/up/mono/libs/fixture/uv.lock"
+: >"$FN/flat/uv.lock"; : >"$FN/fresh/pyproject.toml"; : >"$FN/fresh/uv.lock"; : >"$FN/flat/libs/foo/pyproject.toml"; : >"$FN/up/mono/libs/fixture/pyproject.toml"; : >"$FN/up/mono/libs/fixture/uv.lock"
 for f in up/mono/backend/app/m.py up/mono/frontend/src/a.ts up/mono/frontend/node_modules/evil/i.js up/mono/docs/x.py \
-         up/mono/docs/y.md up/mono/libs/fixture/f.py flat/s.py flat/b.ts flat/libs/foo/n.py; do printf 'x\n' >"$FN/$f"; done
+         up/mono/docs/y.md up/mono/libs/fixture/f.py flat/s.py flat/b.ts flat/libs/foo/n.py fresh/m.py; do printf 'x\n' >"$FN/$f"; done
 fmtn() { : >"$FN/calls"; jq -n --arg f "$FN/$2" '{tool_input:{file_path:$f}}' | PATH="$FN/bin:$PATH" CLAUDE_PROJECT_DIR="$FN/$1" bash "$HOOKS/post-write-format.sh"; cat "$FN/calls"; }
 if command -v jq >/dev/null 2>&1; then
   check "format: python uses backend/'s own ruff, not uv run"  "[[ \"\$(fmtn up/mono up/mono/backend/app/m.py)\" == 'local up/mono/backend/.venv/bin/ruff $FN/up/mono/backend/app/m.py' ]]"
   check "format: js uses frontend/'s own prettier"            "[[ \"\$(fmtn up/mono up/mono/frontend/src/a.ts)\" == 'local up/mono/frontend/node_modules/.bin/prettier $FN/up/mono/frontend/src/a.ts' ]]"
   check "format: a prettier inside node_modules is never used" "[[ \"\$(fmtn up/mono up/mono/frontend/node_modules/evil/i.js)\" == 'local up/mono/frontend/node_modules/.bin/prettier $FN/up/mono/frontend/node_modules/evil/i.js' ]]"
-  check "format: root-level project unchanged (uv run, root prettier)" "[[ \"\$(fmtn flat flat/s.py)\" == 'uv run $FN/flat/s.py' && \"\$(fmtn flat flat/b.ts)\" == 'local flat/node_modules/.bin/prettier $FN/flat/b.ts' ]]"
-  check "format: a nested pyproject.toml never moves uv off the root" "[[ \"\$(fmtn flat flat/libs/foo/n.py)\" == 'uv run $FN/flat/libs/foo/n.py' ]]"
+  check "format: root-level project uses the root's own ruff and prettier (#152)" "[[ \"\$(fmtn flat flat/s.py)\" == 'local flat/.venv/bin/ruff $FN/flat/s.py' && \"\$(fmtn flat flat/b.ts)\" == 'local flat/node_modules/.bin/prettier $FN/flat/b.ts' ]]"
+  check "format: a nested pyproject.toml without its own ruff uses the root's" "[[ \"\$(fmtn flat flat/libs/foo/n.py)\" == 'local flat/.venv/bin/ruff $FN/flat/libs/foo/n.py' ]]"
+  check "format: no .venv at the root — PATH's ruff, never uv (#152)" "[[ \"\$(fmtn fresh fresh/m.py)\" == 'global-ruff $FN/fresh/m.py' ]]"
+  # Only the tools the hook itself needs, plus uv (and then black): no ruff anywhere.
+  for t in bash cat jq dirname; do ln -s "$(command -v "$t")" "$FN/blackbin/$t"; done
+  ln -s "$FN/bin/uv" "$FN/blackbin/uv"
+  fmtb() { : >"$FN/calls"; jq -n --arg f "$FN/fresh/m.py" '{tool_input:{file_path:$f}}' | PATH="$FN/blackbin" CLAUDE_PROJECT_DIR="$FN/fresh" bash "$HOOKS/post-write-format.sh"; echo "rc=$? $(cat "$FN/calls")"; }
+  check "format: uv but no ruff or black — nothing runs (#152)" "[[ \"\$(fmtb)\" == 'rc=0 ' ]]"
+  printf '#!/usr/bin/env bash\necho "global-black ${@: -1}" >>"%s/calls"\n' "$FN" >"$FN/blackbin/black"; chmod +x "$FN/blackbin/black"
+  check "format: uv and black but no ruff — black (#152)" "[[ \"\$(fmtb)\" == 'rc=0 global-black $FN/fresh/m.py' ]]"
   check "format: a subproject without its own ruff is never synced" "[[ \"\$(fmtn up/mono up/mono/libs/fixture/f.py)\" == 'global-ruff $FN/up/mono/libs/fixture/f.py' ]]"
   for ext in vue css scss less; do
     printf 'x\n' >"$FN/up/mono/frontend/src/c.$ext"

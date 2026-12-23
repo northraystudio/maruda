@@ -47,16 +47,13 @@ nearest_formatter_dir() {
 }
 
 format_py() {
-  # A subproject's own, already-installed ruff is run directly — never through
-  # `uv run`, which would create or sync that subproject's environment. At the root,
-  # `uv run` keeps working as it always has.
-  local root dir
-  root=$(project_root) || root=""
+  # The project's own, already-installed ruff is run directly — never through
+  # `uv run`, which downloads ruff and creates or syncs the environment (.venv,
+  # uv.lock), even with --no-sync.
+  local dir
   dir=$(nearest_formatter_dir "$1" .venv/bin/ruff)
-  if [[ -n "$dir" && "$dir" != "$root" ]]; then
+  if [[ -n "$dir" ]]; then
     "$dir/.venv/bin/ruff" format "$1" >/dev/null 2>&1 || true
-  elif command -v uv >/dev/null 2>&1 && [[ -n "$root" && ( -f "$root/uv.lock" || -f "$root/pyproject.toml" ) ]]; then
-    uv run ruff format "$1" >/dev/null 2>&1 || true
   elif command -v ruff >/dev/null 2>&1; then
     ruff format "$1" >/dev/null 2>&1 || true
   elif command -v black >/dev/null 2>&1; then
