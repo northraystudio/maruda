@@ -102,9 +102,17 @@ for base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**' 'docs/**'; do
   check "flow: PR base includes $base"           "grep -qxF \"      - '$base'\" '$FULL_CI'"
 done
 # epic/** must appear in the pull_request filter only — pushes stay narrow.
-check "flow: push trigger stays narrow (ci)"     "[[ \$(grep -cF \"epic/**\" '$FULL_CI') -eq 1 ]]"
+check "flow: push trigger stays narrow (ci)"     "[[ \$(grep -cF \"'epic/**'\" '$FULL_CI') -eq 1 ]]"
 check "flow: scan PR base includes epic"         "grep -qxF \"      - 'epic/**'\" '$FULL_SCAN'"
-check "flow: push trigger stays narrow (scan)"   "[[ \$(grep -cF \"epic/**\" '$FULL_SCAN') -eq 1 ]]"
+check "flow: push trigger stays narrow (scan)"   "[[ \$(grep -cF \"'epic/**'\" '$FULL_SCAN') -eq 1 ]]"
+# #154: epic/** does not match office/epic/… (maruda-office's Epic branches, ADR 0011).
+# Once per file, inside pull_request: a PR base, never a push trigger.
+office_epic_base() { # $1: workflow
+  [[ "$(grep -cF 'office/epic/**' "$1")" -eq 1 ]] \
+    && awk '/^  [a-z_]+:/ {on = $1} on == "pull_request:"' "$1" | grep -qxF "      - 'office/epic/**'"
+}
+check "flow: office/epic/** is a PR base only (ci)"   "office_epic_base '$FULL_CI'"
+check "flow: office/epic/** is a PR base only (scan)" "office_epic_base '$FULL_SCAN'"
 # #135: docs/** is a PR base only — pushes to it never trigger the workflows.
 check "flow: docs/** is a PR base, not a push trigger" "[[ \$(grep -cF \"docs/**\" '$FULL_CI') -eq 1 && \$(grep -cF \"docs/**\" '$FULL_SCAN') -eq 1 ]]"
 check "resolver: docs/ is a branch-name type"     "grep -qF -- '- Docs: \`docs/<id>-<short-description>\`' '$ROOT/skills/gh-issue-resolver/SKILL.md'"
@@ -505,6 +513,7 @@ check "pr-agent: ⚡ counts the review output"   "grep -qx 'enable_output = true
 check "pr-agent: pull_request, never _target"  "grep -q '^  pull_request:' '$PAW' && ! grep -q 'pull_request_target' '$PAW'"
 check "pr-agent: no workflow_run gate"         "! grep -q 'workflow_run' '$PAW'"
 check "pr-agent: branch filter rendered"       "grep -qx '      - main' '$PAW' && grep -qxF \"      - 'epic/**'\" '$PAW'"
+check "pr-agent: office/epic/** is a PR base (#154)" "office_epic_base '$PAW'"
 check "pr-agent: draft + fork guards"          "grep -q 'pull_request.draft == false' '$PAW' && grep -q 'head.repo.full_name == github.repository' '$PAW'"
 check "pr-agent: slash cmd allowlist + prefix" "grep -q 'startsWith(github.event.comment.body' '$PAW' && grep -q '\"OWNER\",\"MEMBER\",\"COLLABORATOR\"' '$PAW'"
 check "pr-agent: concurrency split by event"   "grep -q 'group: pr-agent-.*github.event_name' '$PAW' && grep -q 'cancel-in-progress: .*github.event_name == ' '$PAW'"

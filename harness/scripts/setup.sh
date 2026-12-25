@@ -60,9 +60,10 @@ review, opt-in; composes with --no-ci, not with --minimal).
 --plugin only records the marketplace and marks the plugin enabled; Claude Code
 does not auto-install from settings, so each user still runs /plugin install once.
 The final checklist prints the exact commands.
-Generated workflows also run for PRs whose base is a batch (epic/**) or an
-Issue branch (feat/** fix/** refactor/** docs/**), so batched and stacked work is
-verified; push triggers stay on the default and integration branches only.
+Generated workflows also run for PRs whose base is a batch (epic/**, or
+maruda-office's office/epic/**) or an Issue branch (feat/** fix/** refactor/**
+docs/**), so batched and stacked work is verified; push triggers stay on the
+default and integration branches only.
 EOF
 }
 
@@ -806,14 +807,15 @@ EOF
 CI_JOBS="" SEMGREP_CONFIGS=""
 
 # Branch filters. PRs are verified for the integration target *and* for the bases
-# the batch / stacked flows use (epic/** and Issue branches) — otherwise batched
+# the batch / stacked flows use (epic/**, maruda-office's office/epic/** — which
+# epic/** does not match — and Issue branches) — otherwise batched
 # work reaches the integration PR unverified. Push triggers stay narrow: they
 # exist for bypass coverage on the branches that actually gate releases.
 PUSH_BRANCHES="      - $BRANCH"$'\n'
 [[ "$INTEGRATION_BRANCH" != "$BRANCH" ]] && PUSH_BRANCHES+="      - $INTEGRATION_BRANCH"$'\n'
 PR_BASE_BRANCHES="$PUSH_BRANCHES"
 PR_BASE_BRANCHES+="      # batch (epic) and stacked-PR bases — see .claude/rules/maruda-cycle.md"$'\n'
-for pr_base in 'epic/**' 'feat/**' 'fix/**' 'refactor/**' 'docs/**'; do
+for pr_base in 'epic/**' 'office/epic/**' 'feat/**' 'fix/**' 'refactor/**' 'docs/**'; do
   PR_BASE_BRANCHES+="      - '$pr_base'"$'\n'
 done
 
