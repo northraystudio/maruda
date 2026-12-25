@@ -166,9 +166,10 @@ and `frontend/` can each keep their own. `.html` and `.yaml` / `.yml` are left a
 | `--with-skills` | Also run `npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy` |
 | `--force` | Overwrite existing files instead of proposing `<file>.new` |
 
-Generated workflows also run for PRs whose base is a batch (`epic/**`) or an
-Issue branch (`feat/**`, `fix/**`, `refactor/**`, `docs/**`), so batched and stacked work
-is verified; push triggers stay on the default and integration branches only.
+Generated workflows also run for PRs whose base is a batch (`epic/**`, or
+`office/epic/**` for maruda-office) or an Issue branch (`feat/**`, `fix/**`,
+`refactor/**`, `docs/**`), so batched and stacked work is verified; push triggers stay on
+the default and integration branches only.
 
 **Checks gate merges only when branch protection marks them required.** The
 installer reports the protection state in its checklist; pass `--protect` to
