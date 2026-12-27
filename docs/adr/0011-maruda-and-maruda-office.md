@@ -62,7 +62,9 @@ branch exclusion in the PR Agent template (#103), the boundary for `gh-batch-run
 ## Consequences
 
 - A change to the `--unattended` header words, sections or file names raises `CONTRACT`;
-  the plugin version alone does not tell a caller the contract changed.
+  the plugin version alone does not tell a caller the contract changed. *(Clarified in
+  0.10.19, #156: a header line that appears only when the caller passes an optional input
+  does not raise it.)*
 - maruda-office pins maruda at a tag and moves the pin on its own schedule; a maruda
   release never has to wait for it.
 - maruda does not test the combination. Its tests check parts of its own side of the
