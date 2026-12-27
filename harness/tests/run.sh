@@ -941,6 +941,8 @@ check "unattended: planner takes risk-scale.md as an optional input" "grep -qE '
 check "unattended: planner fails on an empty or unreadable risk-scale.md" "grep -E '^\\| \`failed\` \\|' '$PL_SKILL' | grep -qF 'given but empty or unreadable'"
 check "unattended: planner RISK line has the fixed words and a reason" "[[ \$(planner_out | grep -cxF 'RISK: low | medium | high | unknown — <reason>') -eq 1 ]]"
 check "unattended: planner fixed header has no RISK line" "planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^SIZE: ' && ! planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^RISK'"
+check "unattended: planner writes RISK only when risk-scale.md is given" "planner_out | grep -qF '**With \`risk-scale.md\`, and only then,** the header has one more line'"
+check "unattended: planner always writes RISK with proceed and decision-required" "planner_out | grep -qF 'With \`proceed\` and \`decision-required\` the line is always there'"
 check "unattended: planner keeps RISK out of its other output" "planner_out | grep -qF 'go on this line and nowhere else'"
 check "unattended: planner answers unknown rather than guessing" "planner_out | grep -qF 'means \`unknown\`, never a guess'"
 
