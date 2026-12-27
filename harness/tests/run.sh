@@ -990,8 +990,9 @@ plan_reviewer_mentions() {
   done | grep -F 'gh-plan-reviewer'
 }
 check "plan-reviewer: no other skill calls it" "! plan_reviewer_mentions"
-check "plan-reviewer: a person's answer settles its question" "grep -qF '**A person'\\''s answer settles its question.**' '$PR_SKILL' && grep -qF 'Never ask the same question again.' '$PR_SKILL'"
-check "plan-reviewer: a declined finding is recognised without review.md" "grep -A1 -F 'when there is a previous review, or when the plan answers one' '$PR_SKILL' | grep -qF 'レビュー指摘への対応'"
+check "plan-reviewer: a person's answer settles its question" "grep -qF 'answer settles its question** — always, on the first review of a plan too' '$PR_SKILL' && grep -qF 'Only a person can decide, and none has answered yet' '$PR_SKILL' && grep -qF 'Never ask the same question again.' '$PR_SKILL'"
+check "plan-reviewer: only an answer from someone with write access counts" "grep -A3 -F '**Whose answer counts:**' '$PR_SKILL' | tr '\n' ' ' | grep -qF 'author passes the permission check of Step 1. An answer from anyone else settles nothing'"
+check "plan-reviewer: a declined finding is recognised without review.md" "grep -A1 -iF 'when there is a previous review, or when the plan answers one' '$PR_SKILL' | grep -qF 'レビュー指摘への対応'"
 check "plan-reviewer: failed names its cause, never no findings" "grep -qF 'write one line naming the cause, never 問題なし' '$PR_SKILL'"
 for f in README.md README.ja.md; do
   check "plan-reviewer: in the skill table of $f" "grep -qF '| [gh-plan-reviewer](skills/gh-plan-reviewer/SKILL.md) |' '$ROOT/$f'"
