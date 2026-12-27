@@ -933,6 +933,16 @@ check "unattended: contract identical (planner, reviewer)" "diff <(contract_bloc
 check "unattended: planner header leads with marker + CONTRACT" "grep -A1 -xF '<!-- gh-issue-planner:unattended-result -->' '$PL_SKILL' | grep -qx 'CONTRACT: 1'"
 check "unattended: resolver header leads with marker + CONTRACT" "grep -A1 -F '<!-- gh-issue-resolver:unattended-result -->' '$RS_SKILL' | grep -q '^ *CONTRACT: 1\$'"
 check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -qx 'CONTRACT: 1' && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -qx 'HEAD: <full sha of HEAD>'"
+# A line that depends on an optional input keeps CONTRACT: 1, so the fixed header must stay
+# without it (#156).
+planner_out() { sed -n '/^### Output — `result.md`$/,/^<!-- unattended-contract:begin -->$/p' "$PL_SKILL"; }
+check "unattended: contract says an optional line does not raise the version" "contract_block '$PL_SKILL' | tr '\n' ' ' | tr -s ' ' | grep -qF 'A header line that appears only when the caller passes an optional input does not raise it'"
+check "unattended: planner takes risk-scale.md as an optional input" "grep -qE '^\\| \`risk-scale.md\` \\| no \\|' '$PL_SKILL'"
+check "unattended: planner fails on an empty or unreadable risk-scale.md" "grep -E '^\\| \`failed\` \\|' '$PL_SKILL' | grep -qF 'given but empty or unreadable'"
+check "unattended: planner RISK line has the fixed words and a reason" "[[ \$(planner_out | grep -cxF 'RISK: low | medium | high | unknown — <reason>') -eq 1 ]]"
+check "unattended: planner fixed header has no RISK line" "planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^SIZE: ' && ! planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^RISK'"
+check "unattended: planner keeps RISK out of its other output" "planner_out | grep -qF 'go on this line and nowhere else'"
+check "unattended: planner answers unknown rather than guessing" "planner_out | grep -qF 'means \`unknown\`, never a guess'"
 
 # ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──
 # docs/SPEC.md is the requirements (spec-interview). On a case-insensitive file system it is the
