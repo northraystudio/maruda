@@ -72,7 +72,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## 何が手に入るか
 
-スキルは 16 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
+スキルは 17 個。診断系とレビューは**読み取り専用**で、証拠を出すだけでコードやデータを
 書き換えません。
 
 | スキル | 何をするか |
@@ -89,6 +89,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 | [rule-proposer](skills/rule-proposer/SKILL.md) | 確定した検出を、fixture でテスト済みの Semgrep ルールにする。ルールにできないものは理由を示す。書き込みは承認後だけ |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | ざっくりした要望を、完了条件・触らない範囲・設計方針の揃った Issue にする。大きすぎれば分割か Epic を提案。`docs/SPEC.md` の今の段階を Epic と Issue に切って起票する |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Issue を調査し、合意プランをコメントとして投稿する |
+| [gh-plan-reviewer](skills/gh-plan-reviewer/SKILL.md) | 頼まれたときに、実装の前のプランを Issue とコードに照らして確かめる（要件の漏れ・作りすぎ・コードとの食い違い・影響範囲の漏れ・安全に関わる処理の削りすぎ）。Important / Nit と判定を出す |
 | [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | 合意プランをブランチで実装し、レビューを通してから PR を出し、診断を再実行して自分が壊した分だけ直す |
 | [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | PR の前に、差分を合意プランと照合する（影響範囲・完了条件・テストの弱体化）。新しい文脈でのバグ読みを 1 回加え、Important / Nit / Pre-existing を `file:line` 付きで出し、人が必ず見る変更に印を付ける |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | 複数の Issue を 1 リリースにまとめる。Epic、`epic/**` に Issue ごと 1 コミット、PR は 1 本 |
@@ -202,7 +203,7 @@ Issue の取得、コミット、PR の作成は呼び出し側が行います�
 
 **maruda-office と使う（公開後）。** maruda-office は maruda なしでは動きません。maruda を plugin として
 リリースのタグ（またはコミット）で固定して読み込み、
-`gh-issue-planner`・`gh-issue-resolver`・`gh-pr-reviewer` を `--unattended` で呼びます
+`gh-issue-planner`・`gh-plan-reviewer`・`gh-issue-resolver`・`gh-pr-reviewer` を `--unattended` で呼びます
 （入力はファイル、結果は固定の見出し付き — [docs/cycle.md](docs/cycle.md)、英語）。
 それを行う連携アダプターは maruda-office 側にあり、maruda にはありません。
 maruda-office のブランチはすべて `office/` で始まり、PR Agent のひな形はそのブランチを
@@ -297,6 +298,7 @@ claude plugin update maruda@northraystudio        # 次に plugin
 /maruda:rule-proposer docs/security-audit/myapp.20260406.md
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
+/maruda:gh-plan-reviewer #42
 /maruda:gh-issue-resolver #42
 /maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner

@@ -22,6 +22,7 @@ every skill emits.
 | **Register** | `report-to-issues` | Parse reports, deduplicate against existing issues, create GitHub Issues |
 | **Draft** | `gh-issue-drafter` | Turn a rough, hand-written intent into a scoped Issue (Done / Out of scope / Design constraints) — the human-authored entry point into the cycle |
 | **Plan** | `gh-issue-planner` | Investigate the issue, propose a structured response plan, post the agreed plan as an issue comment |
+| **Review the plan** | `gh-plan-reviewer` | Optional, on request: before anything is built, check the plan itself against the Issue and the code (requirements, overbuilding, fit, impact scope, safeguards). Read-only — the planner revises |
 | **Resolve** | `gh-issue-resolver` | Pick up the agreed plan comment, create a branch, implement, run tests, have the change reviewed, open a PR |
 | **Review** | `gh-pr-reviewer` | Before the PR: read the diff against the agreed plan (scope, Done conditions, kept safeguards, weakened checks), add one fresh-context bug read, classify Important / Nit / Pre-existing, and flag changes a human must read. Read-only — the resolver fixes what is Important |
 | **Batch run** | `gh-batch-runner` | Only when several Issues ship together: collect them as sub-issues of an Epic, implement in dependency order on `epic/<n>-<slug>`, verify the branch as a whole, open one PR into the integration branch |
@@ -94,7 +95,7 @@ Branch protection does not apply to `epic/**` by design: the gate is that PR.
 
 ## Called by an orchestrator: `--unattended`
 
-`gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` can also be run by a caller
+`gh-issue-planner`, `gh-plan-reviewer`, `gh-issue-resolver` and `gh-pr-reviewer` can also be run by a caller
 that drives the cycle itself — maruda-office (coming soon), or a script of your own —
 with `--unattended <in-dir> <out-dir>`. Input comes from files, results go to files
 behind a fixed header (`CONTRACT: 1`, `VERDICT` / `RESULT`, `HUMAN-REVIEW`, …), and a
@@ -204,6 +205,15 @@ credentials, network and write access. The contract is written out in each skill
   agreed plan as an issue comment tagged with
   `<!-- gh-issue-planner:agreed-plan -->`. Several Issues at once produce one
   comment per Issue.
+- `gh-plan-reviewer` — Reads a plan before it is built and asks whether the plan
+  itself is right: every requirement covered, nothing extra, steps that fit the
+  code, an impact scope that names the files and tests, no safeguard cut.
+  Verified findings only, Important or Nit, under a fixed
+  `<!-- gh-plan-reviewer:result -->` header with a verdict (`proceed`, `revise`,
+  `decision-required`, `failed`). A finding the planner declined with a reason
+  goes to a person instead of back again. Nothing calls it automatically: in the
+  interactive flow a person agrees to the plan. Read-only, no JSON. See
+  `docs/adr/0012`.
 - `gh-issue-resolver` — Picks up the agreed plan comment, creates a feature
   branch in its own worktree, applies the changes, runs tests, opens a Pull
   Request, and runs the [verification loop](#the-verification-loop) — all in
@@ -262,6 +272,7 @@ Describe the task and the matching skill is applied:
 "Turn this into an issue" / "ざっくり書くのでIssueにして"          → gh-issue-drafter
 "File the epics from the spec" / "SPEC.mdからIssueを作って"        → gh-issue-drafter (reads docs/SPEC.md)
 "Plan issue #42" / "Issue #42の対応方針を立てて"                   → gh-issue-planner
+"Review this plan" / "プランをレビューして"                          → gh-plan-reviewer
 "Implement issue #42" / "Issue #42を実装して"                     → gh-issue-resolver (needs an agreed plan comment)
 "Review this diff" / "PRをレビューして" / "プラン通りか確認して"     → gh-pr-reviewer
 "Issue 1,2,3をまとめて対応して" / "Ship these issues as one release" → gh-batch-runner (needs a plan on every member)

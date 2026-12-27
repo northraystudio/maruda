@@ -43,7 +43,8 @@ branch exclusion in the PR Agent template (#103), the boundary for `gh-batch-run
 - **What maruda offers to a caller** — maruda-office or any script — is a small, stated
   surface:
   - the `--unattended` mode of `gh-issue-planner`, `gh-issue-resolver` and
-    `gh-pr-reviewer`: files in, a fixed header out, `CONTRACT: 1`;
+    `gh-pr-reviewer`: files in, a fixed header out, `CONTRACT: 1`; *(`gh-plan-reviewer`
+    joined them in 0.11.0, #157 — see 0012)*
   - the cross-skill markers (CLAUDE.md), which are never renamed;
   - the `## 受入条件` heading of a drafter Epic, which is never renamed;
   - in the PR Agent template, no automatic review for branches starting with `office/`.
