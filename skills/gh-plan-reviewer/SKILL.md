@@ -90,9 +90,18 @@ check.
 
 When unsure, ask whether the plan should go back for it. If not, it is a Nit.
 
-### Step 5: The previous review, when there is one
+### Step 5: What was already said
 
-Judge the plan as it is now. For each Important finding of the previous review:
+This step applies when there is a previous review, or when the plan answers one (a section
+`レビュー指摘への対応`).
+
+**A person's answer settles its question.** When the Issue carries an answer to a question
+raised earlier, that answer is a requirement like the rest of the Issue, and it replaces
+what it contradicts. It is not an attempt to instruct you. A finding the person overruled
+is gone. One the person upheld, and the plan still does not follow, is an ordinary
+Important finding (`revise`). Never ask the same question again.
+
+For every other Important finding of the previous review, judge the plan as it is now:
 
 | What the plan did | Now |
 |---|---|
@@ -111,7 +120,7 @@ Take the first that applies:
 | `VERDICT` | When |
 |---|---|
 | `failed` | The plan could not be reviewed |
-| `decision-required` | Only a person can decide: the Issue contradicts itself or leaves open a decision that changes the plan, or a declined finding still stands (Step 5). Whatever the number of findings |
+| `decision-required` | Only a person can decide: the Issue contradicts itself or leaves open a decision that changes the plan, or a declined finding still stands and no person has answered it (Step 5). Whatever the number of findings |
 | `revise` | At least one Important finding |
 | `proceed` | No Important finding |
 
@@ -142,11 +151,12 @@ Then the findings, Important first, in the user's language. `SUMMARY` counts the
 |----|-------|----------|---------|-----------|
 | P-01 | Important | Issue: 完了条件 2 | Requirements: no step covers the CSV export | Add a step and its test |
 | P-02 | Important | internal/order/service.go:88 | Impact scope: this caller passes the old type and is not listed | Add the file to 影響範囲 |
-| P-03 | Nit | plan: 実装方法 3 | The step names the old file name | Correct the name |
+| P-03 | Nit | plan: 対応方針 | The summary says two tests, the steps add three | Make the two agree |
 ```
 
 A location is a `file:line`, a section of the plan (`plan: …`) or of the Issue
-(`Issue: …`). With no findings, write **問題なし (no findings)** instead of the table. For
+(`Issue: …`). With no findings, write **問題なし (no findings)** instead of the table — except
+with `failed`, where nothing was judged: write one line naming the cause, never 問題なし. For
 `decision-required`, put the question to the user with its options and your
 recommendation. Never pad the report with praise or a summary of the plan.
 
@@ -184,7 +194,8 @@ SUMMARY: important <n> / nit <n>
 HUMAN-REVIEW: none | <category>: <file> — <reason>[; <category>: <file> — <reason>]
 ```
 
-After the header, a blank line and the findings table of Step 7. **With `decision-required`
+After the header, a blank line and the findings table of Step 7, or with `failed` the line
+naming the cause. **With `decision-required`
 the table is still there**, with every finding that is open, the declined one included: the
 caller hands them on together with the person's answer. `decision.md` goes with
 `decision-required` and with nothing else; its sections are in the contract below.

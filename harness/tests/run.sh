@@ -981,10 +981,22 @@ check "plan-reviewer: judges RISK itself" "plan_out | tr '\n' ' ' | tr -s ' ' | 
 check "plan-reviewer: keeps RISK out of its other output" "plan_out | grep -qF 'go on this line and nowhere else'"
 check "plan-reviewer: answers unknown rather than guessing" "plan_out | grep -qF 'means \`unknown\`, never a guess'"
 check "plan-reviewer: read-only in every mode" "grep -qF '| \`gh-plan-reviewer\` | write anything outside \`<out-dir>\` — it is read-only in every mode |' '$PR_SKILL' && grep -qF 'Never edit code or the plan, never comment on or change an Issue or PR.' '$PR_SKILL'"
-check "plan-reviewer: no other skill calls it" "! grep -rlF '/maruda:gh-plan-reviewer' '$ROOT/skills' '$ROOT/harness/templates' | grep -v '^$PR_SKILL\$' | grep -q ."
-for f in README.md README.ja.md docs/cycle.md; do
-  check "plan-reviewer: registered in $f" "grep -qF 'gh-plan-reviewer' '$ROOT/$f'"
+# The contract block names all four skills; anywhere else in the skills or the rules, a mention
+# would be a call. Skills call each other by bare name as well as by /maruda:.
+plan_reviewer_mentions() {
+  local f
+  for f in "$ROOT"/skills/*/SKILL.md "$ROOT"/harness/templates/rules/*.md "$ROOT"/harness/templates/CLAUDE.md.template; do
+    [[ "$f" == "$PR_SKILL" ]] || sed '/^<!-- unattended-contract:begin -->$/,/^<!-- unattended-contract:end -->$/d' "$f"
+  done | grep -F 'gh-plan-reviewer'
+}
+check "plan-reviewer: no other skill calls it" "! plan_reviewer_mentions"
+check "plan-reviewer: a person's answer settles its question" "grep -qF '**A person'\\''s answer settles its question.**' '$PR_SKILL' && grep -qF 'Never ask the same question again.' '$PR_SKILL'"
+check "plan-reviewer: a declined finding is recognised without review.md" "grep -A1 -F 'when there is a previous review, or when the plan answers one' '$PR_SKILL' | grep -qF 'レビュー指摘への対応'"
+check "plan-reviewer: failed names its cause, never no findings" "grep -qF 'write one line naming the cause, never 問題なし' '$PR_SKILL'"
+for f in README.md README.ja.md; do
+  check "plan-reviewer: in the skill table of $f" "grep -qF '| [gh-plan-reviewer](skills/gh-plan-reviewer/SKILL.md) |' '$ROOT/$f'"
 done
+check "plan-reviewer: in the stages and the skill list of docs/cycle.md" "grep -qF '| **Review the plan** | \`gh-plan-reviewer\` |' '$ROOT/docs/cycle.md' && grep -qF -- '- \`gh-plan-reviewer\` — ' '$ROOT/docs/cycle.md'"
 check "plan-reviewer: in the README usage list" "grep -qx '/maruda:gh-plan-reviewer #42' '$ROOT/README.md' && grep -qx '/maruda:gh-plan-reviewer #42' '$ROOT/README.ja.md'"
 
 # ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──

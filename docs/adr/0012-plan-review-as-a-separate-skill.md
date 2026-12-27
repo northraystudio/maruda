@@ -28,7 +28,8 @@ in question.
   threshold of its own.
 - **"Fix it" and "ask a person" are different verdicts.** An objection to the approach is
   first an ordinary finding. When the planner declines it with a reason and the reviewer
-  still cannot agree, the verdict is `decision-required`. How many rounds are allowed stays
+  still cannot agree, the verdict is `decision-required`. The person's answer then counts as a
+  requirement and the question is not asked again. How many rounds are allowed stays
   the caller's limit.
 - **The risk is an opinion, on a scale the caller owns.** `risk-scale.md` gives the meaning
   of the levels; without it there is no `RISK` line. maruda keeps no scale: a level only
