@@ -72,7 +72,7 @@ npx skills add northraystudio/maruda --skill '*' --agent claude-code -y --copy
 
 ## What you get
 
-Sixteen skills. The diagnostic and review ones are read-only — they produce evidence and
+Seventeen skills. The diagnostic and review ones are read-only — they produce evidence and
 never edit code or data.
 
 | Skill | What it does |
@@ -89,6 +89,7 @@ never edit code or data.
 | [rule-proposer](skills/rule-proposer/SKILL.md) | Turns confirmed findings into Semgrep rules with tested fixtures — or says why a finding cannot be a rule; writes only after approval |
 | [gh-issue-drafter](skills/gh-issue-drafter/SKILL.md) | Turns a rough idea into a scoped Issue (Done / Out of scope / Design constraints); splits or files an Epic when it is too big; files the current stage of `docs/SPEC.md` as Epics and Issues |
 | [gh-issue-planner](skills/gh-issue-planner/SKILL.md) | Investigates an Issue and posts an agreed plan as a comment |
+| [gh-plan-reviewer](skills/gh-plan-reviewer/SKILL.md) | On request, checks a plan against the Issue and the code before anything is built — missed requirements, overbuilding, wrong assumptions, files left out of the impact scope, cut safeguards; Important / Nit and a verdict |
 | [gh-issue-resolver](skills/gh-issue-resolver/SKILL.md) | Implements the agreed plan on a branch, has the change reviewed, opens a PR, re-runs the diagnosis and fixes only the regressions it caused |
 | [gh-pr-reviewer](skills/gh-pr-reviewer/SKILL.md) | Reads a diff against the agreed plan before the PR — scope, Done conditions, weakened tests — plus one fresh-context bug read; Important / Nit / Pre-existing with `file:line`, and a flag for changes a human must read |
 | [gh-batch-runner](skills/gh-batch-runner/SKILL.md) | Ships several planned Issues as one release: an Epic, one commit per Issue on `epic/**`, one PR |
@@ -207,7 +208,7 @@ commits and opens the PR.
 
 **Using maruda-office (once it is released).** It does not run without maruda: it loads maruda as a plugin
 pinned at a release tag (or a commit) and calls
-`gh-issue-planner`, `gh-issue-resolver` and `gh-pr-reviewer` with `--unattended`
+`gh-issue-planner`, `gh-plan-reviewer`, `gh-issue-resolver` and `gh-pr-reviewer` with `--unattended`
 (files in, a fixed header out — see [docs/cycle.md](docs/cycle.md)). The adapter that
 does this belongs to maruda-office, not to maruda. maruda-office's branches all start
 with `office/`, and the PR Agent template does not review those branches automatically
@@ -301,6 +302,7 @@ Describe the task and the matching skill is applied, or call one directly:
 /maruda:rule-proposer docs/security-audit/myapp.20260406.md
 /maruda:gh-issue-drafter
 /maruda:gh-issue-planner #42
+/maruda:gh-plan-reviewer #42
 /maruda:gh-issue-resolver #42
 /maruda:gh-pr-reviewer #42
 /maruda:gh-batch-runner

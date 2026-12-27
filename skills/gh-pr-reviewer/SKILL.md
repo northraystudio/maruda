@@ -331,9 +331,9 @@ HUMAN-REVIEW: none | <category>: <file> — <reason>[; <category>: <file> — <r
 `HEAD` is the commit that was read, so the caller can match it with what it publishes.
 
 <!-- unattended-contract:begin -->
-### The contract — the same in gh-issue-planner, gh-issue-resolver and gh-pr-reviewer
+### The contract — the same in gh-issue-planner, gh-plan-reviewer, gh-issue-resolver and gh-pr-reviewer
 
-This block is kept word for word in all three skills; `harness/tests/run.sh` fails when
+This block is kept word for word in all four skills; `harness/tests/run.sh` fails when
 the copies drift.
 
 - **Version.** Every `result.md` carries `CONTRACT: 1` on its second line. The number
@@ -358,7 +358,7 @@ the copies drift.
   read* in `.claude/rules/maruda-cycle.md`, judged by what the change does. It is a flag
   for the caller's risk decision, never a reason to stop.
 - **A question goes back, it is not decided.** Where the interactive flow would ask a
-  person, the planner and the resolver write `decision.md` and return
+  person, the planner, the plan reviewer and the resolver write `decision.md` and return
   `VERDICT: decision-required`. `decision.md` has exactly these sections: `## Question`,
   `## Options` (one `### A`, `### B`, … per option), `## Recommendation` (one option
   letter), `## Rationale`. Headings stay in English; the text is in the Issue's language.
@@ -367,6 +367,7 @@ the copies drift.
   | Skill | Never, in this mode |
   |---|---|
   | `gh-issue-planner` | comment on an Issue, write any marker (`agreed-plan` included), create or edit an Issue |
+  | `gh-plan-reviewer` | write anything outside `<out-dir>` — it is read-only in every mode |
   | `gh-issue-resolver` | commit, create a branch or a worktree, push, open a Pull Request, write to an Issue or a PR, file an Issue for an out-of-scope finding |
   | `gh-pr-reviewer` | write anything outside `<out-dir>` — it is read-only in every mode |
 
