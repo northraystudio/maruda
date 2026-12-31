@@ -125,7 +125,9 @@ be able to mistake "reviewed nothing" for "found nothing".
 
 ### Step 3: Plan conformance — this skill's own check
 
-Compare the diff with the intent. Each failed check below is an **Important** finding.
+Compare the diff with the intent. Each failed check below is an **Important** finding,
+unless it is a Done condition that fails only in a case it does not spell out: then Step 5
+weighs it.
 
 A check runs only against what the intent actually states. An agreed plan carries every
 section below; a PR description or a one-line statement usually carries none of them. Do
@@ -170,8 +172,8 @@ no memory of writing it:
   is the files the diff touches: defects on changed lines, and defects it notices on
   untouched lines of those same files, each marked **changed** or **untouched** so Step 5
   can attribute them. It does not go hunting through the rest of the codebase. Ask for
-  `file:line`, why it is wrong, and the direction of the fix. Do not hand it your own
-  conclusions.
+  `file:line`, why it is wrong, under which setting, input or operation it happens, and the
+  direction of the fix. Do not hand it your own conclusions.
 - **Without subagents**: re-read the diff yourself from the top, file by file, against the
   same list, and say in the report that the read was not independent.
 
@@ -195,7 +197,7 @@ real, not for everything a reader could question.
 
 | Class | Meaning | What the caller does |
 |---|---|---|
-| **Important** | A plan-conformance failure (Step 3), or a real defect on a line this diff added or changed | Fix before the PR |
+| **Important** | A plan-conformance failure (Step 3), or a real defect on a line this diff added or changed — weighed as below | Fix before the PR |
 | **Nit** | Style, naming, formatting, a preference; anything the project's formatter or linter owns; and a real but minor weakness a careful reviewer would mention without blocking the merge | Nothing required |
 | **Pre-existing** | A real defect on a line this diff did **not** change | Not fixed here — handed to `report-to-issues` |
 
@@ -206,8 +208,29 @@ however serious. A defect in untouched code that the change **newly reaches** (a
 caller passing a value the callee never handled) is Important — the change caused the
 failure, and the finding is anchored on the changed line.
 
-When unsure between Important and Nit, ask: would a careful reviewer block the merge on
-it? If not, it is a Nit.
+**A failed check, or a real defect on a changed line: weigh how likely it is, and what it
+does — not whether it is possible in theory.** Take the first row that applies:
+
+| The finding | Class |
+|---|---|
+| A failed check of Step 3 that needs no particular condition; and, with or without one: a weakened check, a safeguard the plan keeps that the diff removes, bypasses or leaves unhandled, a case that a Done condition spells out | Important |
+| Outside what the intent asks for, and this diff neither causes it nor makes it worse | Nit, starting with `issue candidate:` — also for a missing safeguard that was there before. Say which safeguard, and list every one. On a line the diff did not change it stays Pre-existing |
+| Happens in ordinary use, without a particular condition | Important — a Nit when a careful reviewer would mention it without blocking the merge |
+| Happens only under some condition, and then reaches authentication or authorization, secrets, personal data, money, or loss of data | Important, however rare. Name the condition; it needs no proof of being likely |
+| Happens only under some condition, and you can name that condition **and** show that the intended use of this code meets it | Important — unless the case is rare and the harm is small or easily put right later: then a Nit |
+| Happens only under some condition, and you cannot show that | Nit |
+
+The condition is a setting, an input or an operation, written into the finding. What shows
+that it is met is the intent, the specification, the documentation, the configuration or a
+caller. Judge the use the code is meant for, not only this repository's own settings: a tool
+that runs on other repositories meets theirs. Rarity never excuses a missing safeguard.
+
+A Done condition that holds in ordinary use and fails only in a case it does not spell out
+is weighed like any other finding with a condition.
+A condition spells a case out when it names the situation itself ("when the file cannot be
+read"). General words — all, every, only when, always — do not: a case that merely follows
+from them is weighed, and so is the test missing for it — unless the plan promised that
+test: then its absence is a failed check, Important.
 
 ### Step 5.5: Flag what a human must read
 
@@ -385,6 +408,8 @@ the copies drift.
 - **Attribution by line**: only what the diff added, changed or newly reaches is Important
 - **Verify before reporting.** A finding that was not confirmed against the code is dropped
 - **Weakening a check is always Important**, whatever it made pass
+- **Likelihood and harm decide the class of a defect**, and rarity never excuses a missing
+  safeguard
 - Nits never fail the review
 - **`HUMAN-REVIEW` is judged by what the change does**, never by its path, and never
   changes the result

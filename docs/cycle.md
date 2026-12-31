@@ -211,7 +211,9 @@ credentials, network and write access. The contract is written out in each skill
   Verified findings only, Important or Nit, under a fixed
   `<!-- gh-plan-reviewer:result -->` header with a verdict (`proceed`, `revise`,
   `decision-required`, `failed`). A finding the planner declined with a reason
-  goes to a person instead of back again. Nothing calls it automatically: in the
+  goes to a person instead of back again. How likely a finding is and what harm
+  it does decide its class; a safeguard the plan leaves out is Important however rare
+  (`docs/adr/0013`). Nothing calls it automatically: in the
   interactive flow a person agrees to the plan. Read-only, no JSON. See
   `docs/adr/0012`.
 - `gh-issue-resolver` — Picks up the agreed plan comment, creates a feature
@@ -227,7 +229,8 @@ credentials, network and write access. The contract is written out in each skill
   **Pre-existing** (handed to `report-to-issues`) — under a fixed
   `<!-- gh-pr-reviewer:result -->` header. A `HUMAN-REVIEW` line names changes a
   person must read whatever the result; the categories live in
-  `.claude/rules/maruda-cycle.md`. Read-only, no JSON. See `docs/adr/0007`.
+  `.claude/rules/maruda-cycle.md`. Read-only, no JSON. See `docs/adr/0007` and,
+  for how a defect gets its class, `docs/adr/0013`.
 - `gh-batch-runner` — Runs several planned Issues as one release, as described
   under [One Issue or several](#one-issue-or-several).
 
