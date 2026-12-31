@@ -1000,6 +1000,24 @@ done
 check "plan-reviewer: in the stages and the skill list of docs/cycle.md" "grep -qF '| **Review the plan** | \`gh-plan-reviewer\` |' '$ROOT/docs/cycle.md' && grep -qF -- '- \`gh-plan-reviewer\` — ' '$ROOT/docs/cycle.md'"
 check "plan-reviewer: in the README usage list" "grep -qx '/maruda:gh-plan-reviewer #42' '$ROOT/README.md' && grep -qx '/maruda:gh-plan-reviewer #42' '$ROOT/README.ja.md'"
 
+# ── 8d-3. The class of a finding weighs likelihood and harm (#160) ──
+# Rare and harmless is a Nit; rare never excuses a missing safeguard. Both reviewers.
+one_line() { tr '\n' ' ' < "$1" | tr -s ' '; }
+for f in "$PR_SKILL" "$RV_SKILL"; do
+  n="$(basename "$(dirname "$f")")"
+  check "severity: $n keeps a safeguard Important however rare" "grep -qF '| Happens only under some condition, and then reaches authentication or authorization, secrets, personal data, money, or loss of data | Important, however rare.' '$f'"
+  check "severity: $n wants the condition and its ground" "grep -F 'you can name that condition **and** show that the intended use of this code meets it' '$f' | grep -qF 'unless the case is rare and the harm is small'"
+  check "severity: $n makes an unshown condition a Nit" "grep -qxF '| Happens only under some condition, and you cannot show that | Nit |' '$f'"
+  check "severity: $n marks what is outside the Issue" "grep -F 'neither causes it nor makes it worse' '$f' | grep -F 'issue candidate:' | grep -qF 'list every one'"
+  check "severity: $n judges the intended use" "one_line '$f' | grep -qF 'Judge the use the code is meant for, not only this repository'"
+done
+check "severity: plan facts are Important without a likelihood" "grep -F '| Needs no particular condition: a Done condition no step covers' '$PR_SKILL' | grep -F 'a file missing from 影響範囲' | grep -qE '\| Important \|\$'"
+check "severity: a failed conformance check without a condition is Important" "grep -qxF '| A failed check of Step 3 that needs no particular condition | Important |' '$RV_SKILL' && grep -qF 'A weakened check never is: it is Important.' '$RV_SKILL'"
+check "severity: plan reviewer reports every Important at once" "grep -qF '**Report every Important finding in this one review.**' '$PR_SKILL'"
+check "severity: prev-plan.md is optional" "grep -qF '| \`prev-plan.md\` | no |' '$PR_SKILL'"
+check "severity: an empty prev-plan.md fails" "one_line '$PR_SKILL' | grep -qF 'when \`prev-plan.md\` is given but empty or unreadable'"
+check "severity: nothing is lowered without the previous plan" "one_line '$PR_SKILL' | grep -qF '**Without the previous plan nothing is lowered**'"
+
 # ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──
 # docs/SPEC.md is the requirements (spec-interview). On a case-insensitive file system it is the
 # same file as docs/spec.md, so the code-derived spec must not use that name anywhere.
