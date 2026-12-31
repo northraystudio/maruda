@@ -98,7 +98,7 @@ the first row that applies:
 | The finding | Class |
 |---|---|
 | True, but outside what the Issue asks for, and this plan neither causes it nor makes it worse | Nit, starting with `issue candidate:` — also for a missing safeguard that was there before. Say which safeguard, and list every one |
-| Needs no weighing: a Done condition no step covers, or a case it spells out that the plan misses; something built that was not asked for or is out of scope; a safeguard the change needs, or a check, that the plan removes, weakens or leaves out; a step the code contradicts; a file missing from 影響範囲 | Important |
+| Needs no weighing: a Done condition no step covers, a step that does not make it true in ordinary use, or a case it spells out that the plan misses; anything else that goes wrong in every ordinary use; something built that was not asked for or is out of scope; a safeguard or a check that the plan removes or weakens, or leaves out although the Issue asks for it; a step the code contradicts; a file missing from 影響範囲; changed behaviour with no test in the plan | Important |
 | Happens only under some condition, and then reaches authentication or authorization, secrets, personal data, money, or loss of data | Important, however rare. Name the condition; it needs no proof of being likely |
 | Happens only under some condition, and you can name that condition **and** show that the intended use of this code meets it | Important — unless the case is rare and the harm is small or easily put right later: then a Nit |
 | Happens only under some condition, and you cannot show that | Nit |
@@ -108,9 +108,14 @@ The condition is a setting, an input or an operation, written into the finding. 
 that it is met is the Issue, the specification, the documentation, the configuration or a
 caller. Judge the use the code is meant for, not only this repository's own settings: a tool
 that runs on other repositories meets theirs. Rarity never excuses a missing safeguard.
+Input validation or error handling that the plan leaves out and the Issue does not ask for
+is weighed by what happens without it.
 
 A requirement that the plan meets in ordinary use and misses only in a case the Issue does
 not spell out is weighed like any other finding with a condition.
+An Issue spells a case out when it names the situation itself ("when the file cannot be
+read"). General words — all, every, only when, always — do not: a case that merely follows
+from them is weighed, and so is the test missing for it.
 
 ### Step 5: What was already said
 
@@ -146,7 +151,7 @@ two plans: a new finding about a part that did not change is a Nit, starting wit
 one of these holds — then it keeps the class of Step 4:
 
 - it reaches authentication or authorization, secrets, personal data, money, or loss of data;
-- it needs no weighing (the second row of Step 4), or it happens in every ordinary use.
+- it needs no weighing (the second row of Step 4).
 
 A part that a person's answer since then bears on counts as changed. **Without the previous
 plan, or without its findings, nothing is lowered**: you cannot tell what is new.

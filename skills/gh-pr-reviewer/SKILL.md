@@ -227,6 +227,9 @@ that runs on other repositories meets theirs. Rarity never excuses a missing saf
 
 A Done condition that holds in ordinary use and fails only in a case it does not spell out
 is weighed like any other finding with a condition.
+A condition spells a case out when it names the situation itself ("when the file cannot be
+read"). General words — all, every, only when, always — do not: a case that merely follows
+from them is weighed, and so is the test missing for it.
 
 ### Step 5.5: Flag what a human must read
 

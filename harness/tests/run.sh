@@ -1011,13 +1011,16 @@ for f in "$PR_SKILL" "$RV_SKILL"; do
   check "severity: $n marks what is outside the Issue" "grep -F 'neither causes it nor makes it worse' '$f' | grep -F 'issue candidate:' | grep -qF 'list every one'"
   check "severity: $n judges the intended use" "one_line '$f' | grep -qF 'Judge the use the code is meant for, not only this repository'"
 done
-check "severity: plan facts are Important without a likelihood" "grep -F '| Needs no weighing: a Done condition no step covers' '$PR_SKILL' | grep -F 'a safeguard the change needs, or a check, that the plan removes, weakens or leaves out' | grep -F 'a file missing from 影響範囲' | grep -qE '\| Important \|\$'"
+for f in "$PR_SKILL" "$RV_SKILL"; do
+  check "severity: $(basename "$(dirname "$f")") general words do not spell a case out" "one_line '$f' | grep -qF 'General words — all, every, only when, always — do not: a case that merely follows from them is weighed'"
+done
+check "severity: plan facts are Important without a likelihood" "grep -F '| Needs no weighing: a Done condition no step covers' '$PR_SKILL' | grep -F 'a safeguard or a check that the plan removes or weakens, or leaves out although the Issue asks for it' | grep -F 'goes wrong in every ordinary use' | grep -F 'changed behaviour with no test in the plan' | grep -F 'a file missing from 影響範囲' | grep -qE '\| Important \|\$'"
 check "severity: a cut safeguard, a weakened check and a spelled-out case are never weighed" "grep -F '| A failed check of Step 3 that needs no particular condition; and, with or without one: a weakened check, a safeguard the plan keeps that the diff removes, bypasses or leaves unhandled, a case that a Done condition spells out | Important |' '$RV_SKILL'"
 check "severity: Step 3 hands only an unnamed case to the weighing" "one_line '$RV_SKILL' | grep -qF 'unless it is a Done condition that fails only in a case it does not spell out: then Step 5 weighs it'"
 check "severity: an unchanged line stays Pre-existing" "grep -F 'issue candidate:' '$RV_SKILL' | grep -qF 'On a line the diff did not change it stays Pre-existing |'"
 check "severity: a late finding is a Nit marked late" "one_line '$PR_SKILL' | grep -qF 'a new finding about a part that did not change is a Nit, starting with \`late:\`, unless one of these holds'"
 check "severity: a late finding that reaches a safeguard keeps its class" "grep -qxF -- '- it reaches authentication or authorization, secrets, personal data, money, or loss of data;' '$PR_SKILL'"
-check "severity: a late finding that needs no weighing keeps its class" "grep -qxF -- '- it needs no weighing (the second row of Step 4), or it happens in every ordinary use.' '$PR_SKILL'"
+check "severity: a late finding that needs no weighing keeps its class" "grep -qxF -- '- it needs no weighing (the second row of Step 4).' '$PR_SKILL'"
 # The first row that applies wins, so the order is part of the rule.
 rows_in_order() { local f="$1" last=0 n r; shift; for r in "$@"; do n="$(grep -nF "$r" "$f" | head -1 | cut -d: -f1)"; [[ -n "$n" && "$n" -gt "$last" ]] || return 1; last="$n"; done; }
 check "severity: plan reviewer rows in order" "rows_in_order '$PR_SKILL' '| True, but outside' '| Needs no weighing' 'and then reaches authentication' 'you can name that condition' 'you cannot show that |' '| Anything else that is true and minor'"
