@@ -212,7 +212,7 @@ credentials, network and write access. The contract is written out in each skill
   `<!-- gh-plan-reviewer:result -->` header with a verdict (`proceed`, `revise`,
   `decision-required`, `failed`). A finding the planner declined with a reason
   goes to a person instead of back again. How likely a finding is and what harm
-  it does decide its class; a missing safeguard is Important however rare
+  it does decide its class; a safeguard the plan leaves out is Important however rare
   (`docs/adr/0013`). Nothing calls it automatically: in the
   interactive flow a person agrees to the plan. Read-only, no JSON. See
   `docs/adr/0012`.

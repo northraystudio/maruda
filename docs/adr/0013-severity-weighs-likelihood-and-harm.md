@@ -18,8 +18,8 @@ harm when it happens.
 - **Likelihood and harm decide.** An Important finding that depends on a condition names it
   and shows that the intended use of the code meets it. A rare case with little harm is a Nit.
 - **Some things are never weighed.** What can be checked as a fact — a missed Done
-  condition, something built that was not asked for, a weakened check, a file missing from
-  the impact scope — stays Important. So does anything that reaches authentication or
+  condition, something built that was not asked for, a weakened check, a safeguard taken out,
+  a file missing from the impact scope — stays Important. So does anything that reaches authentication or
   authorization, secrets, personal data, money or loss of data, however rare.
 - **The intended use, not this repository's settings.** A tool that runs on other
   repositories would otherwise pass defects its users meet every day.

@@ -98,18 +98,19 @@ the first row that applies:
 | The finding | Class |
 |---|---|
 | True, but outside what the Issue asks for, and this plan neither causes it nor makes it worse | Nit, starting with `issue candidate:` — also for a missing safeguard that was there before. Say which safeguard, and list every one |
-| Needs no particular condition: a Done condition no step covers, something built that was not asked for or is out of scope, a safeguard or a check the plan removes or weakens, a step the code contradicts, a file missing from 影響範囲 | Important |
+| Needs no weighing: a Done condition no step covers, or a case it spells out that the plan misses; something built that was not asked for or is out of scope; a safeguard the change needs, or a check, that the plan removes, weakens or leaves out; a step the code contradicts; a file missing from 影響範囲 | Important |
 | Happens only under some condition, and then reaches authentication or authorization, secrets, personal data, money, or loss of data | Important, however rare. Name the condition; it needs no proof of being likely |
 | Happens only under some condition, and you can name that condition **and** show that the intended use of this code meets it | Important — unless the case is rare and the harm is small or easily put right later: then a Nit |
 | Happens only under some condition, and you cannot show that | Nit |
+| Anything else that is true and minor: the implementation would come out right anyway | Nit |
 
 The condition is a setting, an input or an operation, written into the finding. What shows
 that it is met is the Issue, the specification, the documentation, the configuration or a
 caller. Judge the use the code is meant for, not only this repository's own settings: a tool
 that runs on other repositories meets theirs. Rarity never excuses a missing safeguard.
 
-A requirement that the plan meets in ordinary use and misses only in some case is weighed
-like any other finding with a condition.
+A requirement that the plan meets in ordinary use and misses only in a case the Issue does
+not spell out is weighed like any other finding with a condition.
 
 ### Step 5: What was already said
 
@@ -140,16 +141,15 @@ The planner writes its answers under `レビュー指摘への対応`. A Nit tha
 dropped.
 
 **New findings in a later review.** Look first at whether the previous findings are fixed
-and at what the revision changed. With the previously reviewed plan at hand, compare the
-two: a new finding about a part that did not change is a Nit, starting with `late:`, unless
+and at what the revision changed. With the previous findings and the plan they were about at hand, compare the
+two plans: a new finding about a part that did not change is a Nit, starting with `late:`, unless
 one of these holds — then it keeps the class of Step 4:
 
 - it reaches authentication or authorization, secrets, personal data, money, or loss of data;
-- it needs no particular condition (the second row of Step 4), or it happens in every
-  ordinary use.
+- it needs no weighing (the second row of Step 4), or it happens in every ordinary use.
 
 A part that a person's answer since then bears on counts as changed. **Without the previous
-plan nothing is lowered**: you cannot tell what changed.
+plan, or without its findings, nothing is lowered**: you cannot tell what is new.
 
 ### Step 6: Verdict
 
@@ -214,7 +214,7 @@ subagent: having it read by someone other than its author is the caller's part.
 | `title.txt`, `body.md` | yes | The Issue title and body, as the caller froze them, with any answers people gave since |
 | `plan.md` | yes | The plan to review |
 | `review.md` | no | The findings of the previous review (Step 5) |
-| `prev-plan.md` | no | The plan that review read. Only when present: a late finding may be lowered (Step 5). Leave it out when a person has answered since: `body.md` does not show which answers are new |
+| `prev-plan.md` | no | The plan that review read. Only when present, together with `review.md`: a late finding may be lowered (Step 5). Leave it out when a person has answered since: `body.md` does not show which answers are new |
 | `risk-scale.md` | no | What `low`, `medium` and `high` mean to the caller. Only when present: `result.md` carries a `RISK` line |
 
 `VERDICT: failed` when a required file is missing, empty or unreadable, when `review.md` is

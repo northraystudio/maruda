@@ -126,7 +126,8 @@ be able to mistake "reviewed nothing" for "found nothing".
 ### Step 3: Plan conformance — this skill's own check
 
 Compare the diff with the intent. Each failed check below is an **Important** finding,
-unless it fails only under some condition: then Step 5 weighs it.
+unless it is a Done condition that fails only in a case it does not spell out: then Step 5
+weighs it.
 
 A check runs only against what the intent actually states. An agreed plan carries every
 section below; a PR description or a one-line statement usually carries none of them. Do
@@ -212,9 +213,9 @@ does — not whether it is possible in theory.** Take the first row that applies
 
 | The finding | Class |
 |---|---|
-| A failed check of Step 3 that needs no particular condition | Important |
+| A failed check of Step 3 that needs no particular condition; and, with or without one: a weakened check, a safeguard the plan keeps that the diff removes, bypasses or leaves unhandled, a case that a Done condition spells out | Important |
 | Outside what the intent asks for, and this diff neither causes it nor makes it worse | Nit, starting with `issue candidate:` — also for a missing safeguard that was there before. Say which safeguard, and list every one. On a line the diff did not change it stays Pre-existing |
-| Happens in ordinary use, without a particular condition | Important |
+| Happens in ordinary use, without a particular condition | Important — a Nit when a careful reviewer would mention it without blocking the merge |
 | Happens only under some condition, and then reaches authentication or authorization, secrets, personal data, money, or loss of data | Important, however rare. Name the condition; it needs no proof of being likely |
 | Happens only under some condition, and you can name that condition **and** show that the intended use of this code meets it | Important — unless the case is rare and the harm is small or easily put right later: then a Nit |
 | Happens only under some condition, and you cannot show that | Nit |
@@ -224,8 +225,8 @@ that it is met is the intent, the specification, the documentation, the configur
 caller. Judge the use the code is meant for, not only this repository's own settings: a tool
 that runs on other repositories meets theirs. Rarity never excuses a missing safeguard.
 
-A Done condition that holds in ordinary use and fails only in some case is weighed like any
-other finding with a condition. A weakened check never is: it is Important.
+A Done condition that holds in ordinary use and fails only in a case it does not spell out
+is weighed like any other finding with a condition.
 
 ### Step 5.5: Flag what a human must read
 
