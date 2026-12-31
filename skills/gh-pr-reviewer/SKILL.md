@@ -229,7 +229,8 @@ A Done condition that holds in ordinary use and fails only in a case it does not
 is weighed like any other finding with a condition.
 A condition spells a case out when it names the situation itself ("when the file cannot be
 read"). General words — all, every, only when, always — do not: a case that merely follows
-from them is weighed, and so is the test missing for it.
+from them is weighed, and so is the test missing for it — unless the plan promised that
+test: then its absence is a failed check, Important.
 
 ### Step 5.5: Flag what a human must read
 
