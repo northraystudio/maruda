@@ -103,7 +103,8 @@ question a person would have answered comes back as `decision-required` instead 
 being decided. In this mode the skills never run `gh`, never commit, push or open a PR,
 and never write to an Issue. That is how they behave, not a sandbox: the caller withholds
 credentials, network and write access. The contract is written out in each skill's
-`SKILL.md`.
+`SKILL.md`. An optional `language.txt` sets the language of what a person reads; the header
+words stay as they are.
 
 ## What each skill does
 

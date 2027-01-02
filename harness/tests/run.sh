@@ -1031,6 +1031,35 @@ check "severity: prev-plan.md is optional" "grep -qF '| \`prev-plan.md\` | no |'
 check "severity: an empty prev-plan.md fails" "one_line '$PR_SKILL' | grep -qF 'when \`prev-plan.md\` is given but empty or unreadable'"
 check "severity: nothing is lowered without the previous plan" "one_line '$PR_SKILL' | grep -qF '**Without the previous plan, or without its findings, nothing is lowered**'"
 
+# ── 8d-4. The language of the output, and what a person reads first (#162) ──
+for f in "$PL_SKILL" "$RS_SKILL" "$RV_SKILL" "$PR_SKILL"; do
+  n="$(basename "$(dirname "$f")")"
+  check "language: $n takes language.txt as an optional input" "grep -qE '^\| \`(<in-dir>/)?language.txt\` \| (no \||Optional\.)' '$f'"
+  check "language: $n fails on anything but one tag" "sed '/^<!-- unattended-contract:begin -->\$/,\$d' '$f' | tr '\n' ' ' | tr -s ' ' | grep -qE 'language.txt\` is given but is not one language tag'"
+done
+# The contract block is the same in all four, which is checked above: one copy is enough here.
+contract_line() { contract_block "$PL_SKILL" | tr '\n' ' ' | tr -s ' '; }
+check "language: covers what a person reads" "contract_line | grep -qF '\`plan.md\` with its headings, \`summary.md\`, \`review-result.md\`, the text of \`decision.md\`, the Finding and Direction of a finding, the reasons on \`HUMAN-REVIEW\` and \`RISK\`, and every line of text below a header'"
+check "language: leaves what a program reads" "contract_line | grep -qF 'Not translated: header words and their values, the category names of \`HUMAN-REVIEW\`, class names, column names, the headings of \`decision.md\`, fixed words this skill prescribes'"
+check "language: a bad language.txt fails" "contract_line | grep -qF 'Empty, unreadable, or holding anything but one tag: the failing value.'"
+check "language: nothing changes without the file" "contract_line | grep -qF 'Without the file, each output keeps the language this skill gives it.'"
+for f in "$PR_SKILL" "$RV_SKILL"; do
+  n="$(basename "$(dirname "$f")")"
+  check "language: $n writes HUMAN-REVIEW reasons like the findings" "one_line '$f' | grep -qE 'reason,? in the language of the findings'"
+  check "finding: $n says what, when and the harm" "one_line '$f' | grep -qF '**An Important finding says, in this order:** what is wrong; when it happens; what then happens, and to whom.'"
+  check "finding: $n gives no likelihood where nothing is weighed" "one_line '$f' | grep -qF 'Say how likely it is only where the class rests on that.'"
+  check "finding: $n keeps it short" "one_line '$f' | grep -qF 'Three sentences at most, about 300 characters'"
+  check "finding: $n keeps a row readable" "grep -qF '**One finding is one line**, and a \`|\` inside a cell is written \`\\|\`' '$f'"
+  check "finding: $n keeps the five columns" "grep -qxF '| ID | Class | Location | Finding | Direction |' '$f'"
+done
+check "summary: base is optional" "grep -qF '| \`base\` | no |' '$RS_SKILL'"
+check "summary: a base that is not here fails" "one_line '$RS_SKILL' | grep -qF 'when \`base\` is given but \`git cat-file -e <base>^{commit}\` fails — do not fetch it'"
+check "summary: the first paragraph comes first and ends at an empty line" "one_line '$RS_SKILL' | grep -qF 'without a heading before it, and ends at the first empty line'"
+check "summary: names no code" "one_line '$RS_SKILL' | grep -qF 'No names of files, functions or other code.'"
+check "summary: describes the whole change" "grep -qF '**It describes the whole change, not this run.**' '$RS_SKILL'"
+check "summary: base serves nothing else" "one_line '$RS_SKILL' | grep -qF '\`base\` serves this paragraph only. \`SIZE\`, \`HUMAN-REVIEW\`, \`limits.txt\` and the review'"
+check "summary: the inner review gets the language" "grep -F '| 4.5 Review |' '$RS_SKILL' | grep -qF 'With \`language.txt\`, have it write its findings'"
+
 # ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──
 # docs/SPEC.md is the requirements (spec-interview). On a case-insensitive file system it is the
 # same file as docs/spec.md, so the code-derived spec must not use that name anywhere.
