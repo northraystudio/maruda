@@ -509,6 +509,12 @@ the real diff, runs its own gates, and commits, pushes and opens the Pull Reques
 | `limits.txt` | no | `max_files=<n>` and `max_lines=<n>`. Only when present: the real diff must stay inside them |
 | `review.md` | no | Findings from the caller's own review of an earlier attempt, to be fixed in this run |
 | `options.txt` | no | `skip_review=true` skips the pre-PR review (Step 4.5). Nothing else skips it |
+| `base` | no | The full SHA of the commit the whole change starts from. Only for the first paragraph of `summary.md` |
+| `language.txt` | no | One language tag. Only when present: what a person reads is written in that language (*Language* in the contract below) |
+
+`VERDICT: failed`, before anything is changed, when `base` is given but `git cat-file -e
+<base>^{commit}` fails — do not fetch it — or when `language.txt` is given but is not one
+language tag.
 
 ### What changes, step by step
 
@@ -518,7 +524,7 @@ the real diff, runs its own gates, and commits, pushes and opens the Pull Reques
 | 2 Branch and worktree | A feature branch and a worktree | Neither. Work in the checkout as it is; the caller prepared it. `<base-ref>` is the checkout's `HEAD`: the change is exactly what `git status` and `git diff HEAD` show, untracked files included |
 | 3 Implementation | As planned | The same — inside the plan's 影響範囲, and inside `limits.txt` when given. A `review.md` finding is fixed like an Important review finding, under the same budget and wall; one you judge pre-existing is not fixed, it is listed |
 | 4 Tests | Run them | Run **exactly** the commands in `<in-dir>/commands.txt` (arguments may be appended). **If the tests cannot be run at all, stop with `failed`** |
-| 4.5 Review | Commit, then `gh-pr-reviewer` | **Do not commit.** Run `gh-pr-reviewer` in its ordinary mode on the working tree (it reads uncommitted and untracked work and says so), against `<in-dir>/plan.md` handed over as the intent, **with base `HEAD`** (never the integration or default branch: the caller's checkout may already sit ahead of them) — not with `--unattended`, whose clean-tree rule is for a caller reviewing a commit. A Scope finding is taken back out with `git checkout HEAD -- <file>`, or by deleting the file when it is untracked. Copy its whole report to `<out-dir>/review-result.md`. Fix Important findings under the usual rules. Skipped only when `options.txt` says `skip_review=true` |
+| 4.5 Review | Commit, then `gh-pr-reviewer` | **Do not commit.** Run `gh-pr-reviewer` in its ordinary mode on the working tree (it reads uncommitted and untracked work and says so), against `<in-dir>/plan.md` handed over as the intent, **with base `HEAD`** (never the integration or default branch: the caller's checkout may already sit ahead of them) — not with `--unattended`, whose clean-tree rule is for a caller reviewing a commit. A Scope finding is taken back out with `git checkout HEAD -- <file>`, or by deleting the file when it is untracked. With `language.txt`, have it write its findings and its `HUMAN-REVIEW` reasons in that language. Copy its whole report to `<out-dir>/review-result.md`. Fix Important findings under the usual rules. Skipped only when `options.txt` says `skip_review=true` |
 | 5 Stay in the worktree, 6 Visual verification | — | Skip. Say in `summary.md` that nobody looked at a screen |
 | 7 Pull Request | Push and `gh pr create` | **Neither.** Write `summary.md` |
 | 8 Verify | After the PR | Before handing over, **without the 8.1 diagnoses**: list each one 8.1 would trigger as *not run (left to the caller)*. The tests and the review are not skipped |
@@ -549,10 +555,27 @@ The limits do not move: regressions only, three iterations in total, and the pla
   `REVIEW: skipped (caller)` appears only when `options.txt` asked for it, and then
   `REVIEW-RESULT: none`.
 - **`review-result.md`** — the review's report, when it ran.
-- **`summary.md`** — always: what changed and why (one line per file), the test commands
+- **`summary.md`** — always. It starts with the paragraph described below. Then, for this
+  run: what changed and why (one line per file), the test commands
   and their results, the review result, the diagnoses not run, findings outside the
   change's scope (or "none"), and, for `failed`, where it stopped and what was tried.
 - **`decision.md`** — for `decision-required`.
+
+**The first paragraph of `summary.md`** is for the person who decides whether to accept the
+change, and may be all they read. It is the first thing in the file, without a heading
+before it, and ends at the first empty line.
+
+- One to three sentences: what is different for whoever uses the product, and what the
+  change does not do. No names of files, functions or other code. If nothing is different for
+  them, say that.
+- **It describes the whole change, not this run.** In a run that fixes `review.md`, `HEAD`
+  already holds the earlier work, and `git diff HEAD` shows only the fix. With `base`, read
+  `git diff <base>` and the untracked files together with `plan.md`. Without it, take what
+  `plan.md` set out to do and check it against the code as it is. Either way write only what
+  the code does now, not what the plan promised.
+- `base` serves this paragraph only. `SIZE`, `HUMAN-REVIEW`, `limits.txt` and the review's base
+  stay with `HEAD`.
+- With `decision-required` or `failed`, it says where the work stopped instead.
 
 <!-- unattended-contract:begin -->
 ### The contract — the same in gh-issue-planner, gh-plan-reviewer, gh-issue-resolver and gh-pr-reviewer
@@ -585,7 +608,20 @@ the copies drift.
   person, the planner, the plan reviewer and the resolver write `decision.md` and return
   `VERDICT: decision-required`. `decision.md` has exactly these sections: `## Question`,
   `## Options` (one `### A`, `### B`, … per option), `## Recommendation` (one option
-  letter), `## Rationale`. Headings stay in English; the text is in the Issue's language.
+  letter), `## Rationale`. Headings stay in English; the text is in the Issue's
+  language — with `language.txt`, in that one instead.
+- **Language.** `language.txt`, optional for all four, holds one language tag (`ja`, `en`,
+  `pt-BR`) and nothing else. When it is given, write everything a person reads in that
+  language, whatever language the Issue, the plan or another input is in: `plan.md` with
+  its headings, `summary.md`, `review-result.md`, the text of `decision.md`, the Finding
+  and Direction of a finding, the reasons on `HUMAN-REVIEW` and `RISK`, and every line of
+  text below a header. Not translated: header words and their values, the category names of
+  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, these fixed words
+  (`issue candidate:`, `late:`, `still open:`, `unchanged since the previous run`,
+  `Not checked:`, `問題なし (no findings)`), code, paths, locations and quotations. The name
+  of the check a finding failed is ordinary text and is translated. Empty, unreadable, or
+  holding anything but one tag: the failing value. Without the file, each output keeps the
+  language this skill gives it.
 - **What this mode never does:**
 
   | Skill | Never, in this mode |

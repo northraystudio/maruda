@@ -245,7 +245,7 @@ themselves (CI, hooks, harness and scanner configuration, thresholds) · depende
 Judge by **what the change does, not by the file's name or path**: a permission check
 changed in `utils/helpers.ts` is an authorization change; a typo fixed in
 `auth/README.md` is not. For each category the diff falls into, emit one entry on the
-`HUMAN-REVIEW` line with the file and a one-clause reason.
+`HUMAN-REVIEW` line with the file and a one-clause reason, in the language of the findings.
 
 This is a flag, not a finding. It does not change `RESULT`, it is not counted in
 `SUMMARY`, and a change may be flagged with zero findings.
@@ -272,10 +272,18 @@ Then the findings, Important first, in the user's language:
 ```
 | ID | Class | Location | Finding | Direction |
 |----|-------|----------|---------|-----------|
-| R-01 | Important | internal/order/service.go:88 | Scope: file is outside the agreed 影響範囲 (db/migrations/ only) | Move the change behind the agreed step, or return to the planner |
-| R-02 | Important | internal/order/service_test.go:41 | Weakened check: `assert.Equal(want, got)` replaced by `assert.NotNil(got)` | Restore the assertion and fix the writer |
+| R-01 | Important | internal/order/service.go:88 | Scope: file is outside the agreed 影響範囲 (db/migrations/ only). Whoever approved the plan never agreed to new pricing code | Move the change behind the agreed step, or return to the planner |
+| R-02 | Important | internal/order/service_test.go:41 | Weakened check: `assert.Equal(want, got)` replaced by `assert.NotNil(got)`. A wrong total would reach customers with the tests green | Restore the assertion and fix the writer |
 | R-03 | Pre-existing | internal/order/repo.go:120 | `rows.Err()` is never checked after the loop | Hand to report-to-issues |
 ```
+
+**An Important finding says, in this order:** what is wrong; when it happens; what then
+happens, and to whom. What happens in every use has no "when" to write. Say how likely it is
+only where the class rests on that. Three sentences at most, about 300 characters: a caller
+may cut off what is longer, and the harm stands last.
+
+**One finding is one line**, and a `|` inside a cell is written `\|`, also in code: a reader
+of the table would otherwise take it for the end of the cell.
 
 Every finding carries a location: a `file:line`, or — for a plan-conformance finding about
 something missing (an uncovered Done condition) — the file where the change should have
@@ -312,6 +320,7 @@ calls the ordinary mode on its uncommitted working tree.
 |---|---|
 | `<in-dir>/plan.md` | The intent — an agreed plan handed over by the caller |
 | `<in-dir>/base` | The full SHA of the commit to compare against |
+| `<in-dir>/language.txt` | Optional. One language tag: what a person reads is written in that language (*Language* in the contract below) |
 
 ### Before reading anything
 
@@ -325,6 +334,8 @@ cause — nothing was read, so nothing may pass:
    and do not fall back to any other source.
 3. **The intent must be here.** If `<in-dir>/plan.md` is missing or empty, do not fall
    back to `INTENT: none`: a pass without the plan would look like a pass against it.
+4. **The language must be readable.** If `<in-dir>/language.txt` is given but is not one
+   language tag, do not guess which language was meant.
 
 The header is still complete when the review stops here: `BASELINE: <base>@<its first 7
 characters>`, `HEAD:` the current commit, `READ: not independent` (nothing was read), and
@@ -384,7 +395,20 @@ the copies drift.
   person, the planner, the plan reviewer and the resolver write `decision.md` and return
   `VERDICT: decision-required`. `decision.md` has exactly these sections: `## Question`,
   `## Options` (one `### A`, `### B`, … per option), `## Recommendation` (one option
-  letter), `## Rationale`. Headings stay in English; the text is in the Issue's language.
+  letter), `## Rationale`. Headings stay in English; the text is in the Issue's
+  language — with `language.txt`, in that one instead.
+- **Language.** `language.txt`, optional for all four, holds one language tag (`ja`, `en`,
+  `pt-BR`) and nothing else. When it is given, write everything a person reads in that
+  language, whatever language the Issue, the plan or another input is in: `plan.md` with
+  its headings, `summary.md`, `review-result.md`, the text of `decision.md`, the Finding
+  and Direction of a finding, the reasons on `HUMAN-REVIEW` and `RISK`, and every line of
+  text below a header. Not translated: header words and their values, the category names of
+  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, these fixed words
+  (`issue candidate:`, `late:`, `still open:`, `unchanged since the previous run`,
+  `Not checked:`, `問題なし (no findings)`), code, paths, locations and quotations. The name
+  of the check a finding failed is ordinary text and is translated. Empty, unreadable, or
+  holding anything but one tag: the failing value. Without the file, each output keeps the
+  language this skill gives it.
 - **What this mode never does:**
 
   | Skill | Never, in this mode |
