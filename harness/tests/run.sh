@@ -1035,12 +1035,20 @@ check "severity: nothing is lowered without the previous plan" "one_line '$PR_SK
 for f in "$PL_SKILL" "$RS_SKILL" "$RV_SKILL" "$PR_SKILL"; do
   n="$(basename "$(dirname "$f")")"
   check "language: $n takes language.txt as an optional input" "grep -qE '^\| \`(<in-dir>/)?language.txt\` \| (no \||Optional\.)' '$f'"
-  check "language: $n fails on anything but one tag" "sed '/^<!-- unattended-contract:begin -->\$/,\$d' '$f' | tr '\n' ' ' | tr -s ' ' | grep -qE 'language.txt\` is given but is not one language tag'"
+  case "$n" in
+    gh-issue-planner)  want='\| `failed` \|[^|]*`language.txt` is given but is not one language tag' ;;
+    gh-plan-reviewer)  want='`VERDICT: failed` when [^.]*[^|]*when `language.txt` is given but is not one language tag' ;;
+    gh-issue-resolver) want='`VERDICT: failed`, before anything is changed, when `base` is given but .* fails — do not fetch it — or when `language.txt` is given but is not one language tag' ;;
+    gh-pr-reviewer)    want='Each of these ends the review with `RESULT: FAIL`.*`<in-dir>/language.txt` is given but is not one language tag, do not guess which language was meant' ;;
+  esac
+  want="${want//\`/\\\`}"
+  check "language: $n fails on anything but one tag" "sed '/^<!-- unattended-contract:begin -->\$/,\$d' '$f' | tr '\n' ' ' | tr -s ' ' | grep -qE '$want'"
 done
 # The contract block is the same in all four, which is checked above: one copy is enough here.
 contract_line() { contract_block "$PL_SKILL" | tr '\n' ' ' | tr -s ' '; }
-check "language: covers what a person reads" "contract_line | grep -qF '\`plan.md\` with its headings, \`summary.md\`, \`review-result.md\`, the text of \`decision.md\`, the Finding and Direction of a finding, the reasons on \`HUMAN-REVIEW\` and \`RISK\`, and every line of text below a header'"
-check "language: leaves what a program reads" "contract_line | grep -qF 'Not translated: header words and their values, the category names of \`HUMAN-REVIEW\`, class names, column names, the headings of \`decision.md\`, fixed words this skill prescribes'"
+check "language: covers what a person reads" "contract_line | grep -qF 'When it is given, write everything a person reads in that language, whatever language the Issue, the plan or another input is in: \`plan.md\` with its headings, \`summary.md\`, \`review-result.md\`, the text of \`decision.md\`, the Finding and Direction of a finding, the reasons on \`HUMAN-REVIEW\` and \`RISK\`, and every line of text below a header'"
+check "language: leaves what a program reads" "contract_line | grep -qF 'Not translated: header words and their values, the category names of \`HUMAN-REVIEW\`, class names, column names, the headings of \`decision.md\`, these fixed words (\`issue candidate:\`, \`late:\`, \`still open:\`, \`unchanged since the previous run\`, \`Not checked:\`, \`問題なし (no findings)\`), code, paths, locations and quotations.'"
+check "language: decision.md follows language.txt" "contract_line | grep -qF 'the text is in the Issue'\"'\"'s language — with \`language.txt\`, in that one instead.'"
 check "language: a bad language.txt fails" "contract_line | grep -qF 'Empty, unreadable, or holding anything but one tag: the failing value.'"
 check "language: nothing changes without the file" "contract_line | grep -qF 'Without the file, each output keeps the language this skill gives it.'"
 for f in "$PR_SKILL" "$RV_SKILL"; do
@@ -1053,11 +1061,14 @@ for f in "$PR_SKILL" "$RV_SKILL"; do
   check "finding: $n keeps the five columns" "grep -qxF '| ID | Class | Location | Finding | Direction |' '$f'"
 done
 check "summary: base is optional" "grep -qF '| \`base\` | no |' '$RS_SKILL'"
-check "summary: a base that is not here fails" "one_line '$RS_SKILL' | grep -qF 'when \`base\` is given but \`git cat-file -e <base>^{commit}\` fails — do not fetch it'"
+check "summary: a base that is not here fails" "one_line '$RS_SKILL' | grep -qF '\`VERDICT: failed\`, before anything is changed, when \`base\` is given but \`git cat-file -e <base>^{commit}\` fails — do not fetch it'"
 check "summary: the first paragraph comes first and ends at an empty line" "one_line '$RS_SKILL' | grep -qF 'without a heading before it, and ends at the first empty line'"
+check "summary: says what is different and what is not done" "one_line '$RS_SKILL' | grep -qF 'One to three sentences: what is different for whoever uses the product, and what the change does not do.'"
+check "summary: says where unfinished work stopped" "grep -qxF -- '- With \`decision-required\` or \`failed\`, it says where the work stopped instead.' '$RS_SKILL'"
+check "summary: writes only what the code does" "one_line '$RS_SKILL' | grep -qF 'Either way write only what the code does now, not what the plan promised.'"
 check "summary: names no code" "one_line '$RS_SKILL' | grep -qF 'No names of files, functions or other code.'"
 check "summary: describes the whole change" "grep -qF '**It describes the whole change, not this run.**' '$RS_SKILL'"
-check "summary: base serves nothing else" "one_line '$RS_SKILL' | grep -qF '\`base\` serves this paragraph only. \`SIZE\`, \`HUMAN-REVIEW\`, \`limits.txt\` and the review'"
+check "summary: base serves nothing else" "one_line '$RS_SKILL' | grep -qF '\`base\` serves this paragraph only. \`SIZE\`, \`HUMAN-REVIEW\`, \`limits.txt\` and the review'\"'\"'s base stay with \`HEAD\`.'"
 check "summary: the inner review gets the language" "grep -F '| 4.5 Review |' '$RS_SKILL' | grep -qF 'With \`language.txt\`, have it write its findings'"
 
 # ── 8e. spec-doc writes SPEC_FROM_CODE.md (#112) ──

@@ -306,7 +306,7 @@ It is your opinion of how risky the planned change is; the caller decides the ri
 - **Not enough information means `unknown`, never a guess** — also when there is no plan
   to judge.
 - With `proceed` and `decision-required` the line is always there, with its reason: one
-  or two sentences on that one line, in the Issue's language or that of `language.txt`. With `failed` it may be
+  or two sentences on that one line, in the Issue's language — with `language.txt`, in that one instead. With `failed` it may be
   missing.
 - **The level and its reason go on this line and nowhere else** — not in `plan.md`, not in
   `decision.md`, not in the paragraph below the header. Whoever reviews the plan judges
@@ -345,16 +345,17 @@ the copies drift.
   `VERDICT: decision-required`. `decision.md` has exactly these sections: `## Question`,
   `## Options` (one `### A`, `### B`, … per option), `## Recommendation` (one option
   letter), `## Rationale`. Headings stay in English; the text is in the Issue's
-  language, or in that of `language.txt`.
+  language — with `language.txt`, in that one instead.
 - **Language.** `language.txt`, optional for all four, holds one language tag (`ja`, `en`,
   `pt-BR`) and nothing else. When it is given, write everything a person reads in that
   language, whatever language the Issue, the plan or another input is in: `plan.md` with
   its headings, `summary.md`, `review-result.md`, the text of `decision.md`, the Finding
   and Direction of a finding, the reasons on `HUMAN-REVIEW` and `RISK`, and every line of
   text below a header. Not translated: header words and their values, the category names of
-  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, fixed words this
-  skill prescribes (`issue candidate:`, `late:`, `still open:`, `Not checked:`,
-  `問題なし (no findings)`), code, paths, locations and quotations. Empty, unreadable, or
+  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, these fixed words
+  (`issue candidate:`, `late:`, `still open:`, `unchanged since the previous run`,
+  `Not checked:`, `問題なし (no findings)`), code, paths, locations and quotations. The name
+  of the check a finding failed is ordinary text and is translated. Empty, unreadable, or
   holding anything but one tag: the failing value. Without the file, each output keeps the
   language this skill gives it.
 - **What this mode never does:**

@@ -570,8 +570,9 @@ before it, and ends at the first empty line.
   them, say that.
 - **It describes the whole change, not this run.** In a run that fixes `review.md`, `HEAD`
   already holds the earlier work, and `git diff HEAD` shows only the fix. With `base`, read
-  `git diff <base>` and the untracked files together with `plan.md`; without it, go by
-  `plan.md`. Say what is there, not what the plan promised.
+  `git diff <base>` and the untracked files together with `plan.md`. Without it, take what
+  `plan.md` set out to do and check it against the code as it is. Either way write only what
+  the code does now, not what the plan promised.
 - `base` serves this paragraph only. `SIZE`, `HUMAN-REVIEW`, `limits.txt` and the review's base
   stay with `HEAD`.
 - With `decision-required` or `failed`, it says where the work stopped instead.
@@ -608,16 +609,17 @@ the copies drift.
   `VERDICT: decision-required`. `decision.md` has exactly these sections: `## Question`,
   `## Options` (one `### A`, `### B`, … per option), `## Recommendation` (one option
   letter), `## Rationale`. Headings stay in English; the text is in the Issue's
-  language, or in that of `language.txt`.
+  language — with `language.txt`, in that one instead.
 - **Language.** `language.txt`, optional for all four, holds one language tag (`ja`, `en`,
   `pt-BR`) and nothing else. When it is given, write everything a person reads in that
   language, whatever language the Issue, the plan or another input is in: `plan.md` with
   its headings, `summary.md`, `review-result.md`, the text of `decision.md`, the Finding
   and Direction of a finding, the reasons on `HUMAN-REVIEW` and `RISK`, and every line of
   text below a header. Not translated: header words and their values, the category names of
-  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, fixed words this
-  skill prescribes (`issue candidate:`, `late:`, `still open:`, `Not checked:`,
-  `問題なし (no findings)`), code, paths, locations and quotations. Empty, unreadable, or
+  `HUMAN-REVIEW`, class names, column names, the headings of `decision.md`, these fixed words
+  (`issue candidate:`, `late:`, `still open:`, `unchanged since the previous run`,
+  `Not checked:`, `問題なし (no findings)`), code, paths, locations and quotations. The name
+  of the check a finding failed is ordinary text and is translated. Empty, unreadable, or
   holding anything but one tag: the failing value. Without the file, each output keeps the
   language this skill gives it.
 - **What this mode never does:**
