@@ -306,8 +306,8 @@ It is your opinion of how risky the planned change is; the caller decides the ri
 - **Not enough information means `unknown`, never a guess** — also when there is no plan
   to judge.
 - With `proceed` and `decision-required` the line is always there, with its reason: one
-  or two sentences on that one line, in the Issue's language — with `language.txt`, in that one instead. With `failed` it may be
-  missing.
+  or two sentences on that one line, in the Issue's language — with `language.txt`, in
+  that one instead. With `failed` it may be missing.
 - **The level and its reason go on this line and nowhere else** — not in `plan.md`, not in
   `decision.md`, not in the paragraph below the header. Whoever reviews the plan judges
   the risk separately and must not see yours.
