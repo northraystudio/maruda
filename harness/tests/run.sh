@@ -918,6 +918,8 @@ check "skills: personal-data mask rows identical" "diff <(pii_rows '$VS_SKILL') 
 # gh-issue-planner, gh-plan-reviewer, gh-issue-resolver and gh-pr-reviewer each work on their own, so the
 # --unattended contract is kept word for word in all four and must not drift. A caller
 # (e.g. an orchestrator's adapter) reads the headers it defines.
+# Never `sed … | grep -q` on a long section: grep stops at the match, sed is cut off, and pipefail
+# fails the check now and then. `grep … >/dev/null` reads to the end.
 contract_block() { sed -n '/^<!-- unattended-contract:begin -->$/,/^<!-- unattended-contract:end -->$/p' "$1"; }
 PL_SKILL="$ROOT/skills/gh-issue-planner/SKILL.md"
 RS_SKILL="$ROOT/skills/gh-issue-resolver/SKILL.md"
@@ -926,7 +928,7 @@ PR_SKILL="$ROOT/skills/gh-plan-reviewer/SKILL.md"
 for f in "$PL_SKILL" "$RS_SKILL" "$RV_SKILL" "$PR_SKILL"; do
   n="$(basename "$(dirname "$f")")"
   check "unattended: $n has the contract block once" "[[ \$(grep -c '^<!-- unattended-contract:begin -->\$' '$f') -eq 1 && \$(grep -c '^<!-- unattended-contract:end -->\$' '$f') -eq 1 ]]"
-  check "unattended: $n contract names CONTRACT: 1"   "contract_block '$f' | grep -qF 'CONTRACT: 1'"
+  check "unattended: $n contract names CONTRACT: 1"   "contract_block '$f' | grep -F 'CONTRACT: 1' >/dev/null"
   check "unattended: $n defines --unattended"         "grep -qF '## Unattended mode: \`--unattended <in-dir> <out-dir>\`' '$f'"
 done
 check "unattended: contract identical (planner, resolver)" "diff <(contract_block '$PL_SKILL') <(contract_block '$RS_SKILL')"
@@ -934,7 +936,7 @@ check "unattended: contract identical (planner, reviewer)" "diff <(contract_bloc
 check "unattended: contract identical (planner, plan reviewer)" "diff <(contract_block '$PL_SKILL') <(contract_block '$PR_SKILL')"
 check "unattended: planner header leads with marker + CONTRACT" "grep -A1 -xF '<!-- gh-issue-planner:unattended-result -->' '$PL_SKILL' | grep -qx 'CONTRACT: 1'"
 check "unattended: resolver header leads with marker + CONTRACT" "grep -A1 -F '<!-- gh-issue-resolver:unattended-result -->' '$RS_SKILL' | grep -q '^ *CONTRACT: 1\$'"
-check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -qx 'CONTRACT: 1' && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -qx 'HEAD: <full sha of HEAD>'"
+check "unattended: reviewer header adds CONTRACT and HEAD" "sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -A1 -xF '<!-- gh-pr-reviewer:result -->' | grep -x 'CONTRACT: 1' >/dev/null && sed -n '/^## Unattended mode/,\$p' '$RV_SKILL' | grep -x 'HEAD: <full sha of HEAD>' >/dev/null"
 # A line that depends on an optional input keeps CONTRACT: 1, so the fixed header must stay
 # without it (#156).
 planner_out() { sed -n '/^### Output — `result.md`$/,/^<!-- unattended-contract:begin -->$/p' "$PL_SKILL"; }
@@ -943,10 +945,10 @@ check "unattended: planner takes risk-scale.md as an optional input" "grep -qE '
 check "unattended: planner fails on an empty or unreadable risk-scale.md" "grep -E '^\\| \`failed\` \\|' '$PL_SKILL' | grep -qF 'given but empty or unreadable'"
 check "unattended: planner RISK line has the fixed words and a reason" "[[ \$(planner_out | grep -cxF 'RISK: low | medium | high | unknown — <reason>') -eq 1 ]]"
 check "unattended: planner fixed header has no RISK line" "planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^SIZE: ' && ! planner_out | sed -n '/^<!-- gh-issue-planner:unattended-result -->\$/,/^\`\`\`\$/p' | grep -q '^RISK'"
-check "unattended: planner writes RISK only when risk-scale.md is given" "planner_out | grep -qF '**With \`risk-scale.md\`, and only then,** the header has one more line'"
-check "unattended: planner always writes RISK with proceed and decision-required" "planner_out | grep -qF 'With \`proceed\` and \`decision-required\` the line is always there'"
-check "unattended: planner keeps RISK out of its other output" "planner_out | grep -qF 'go on this line and nowhere else'"
-check "unattended: planner answers unknown rather than guessing" "planner_out | grep -qF 'means \`unknown\`, never a guess'"
+check "unattended: planner writes RISK only when risk-scale.md is given" "planner_out | grep -F '**With \`risk-scale.md\`, and only then,** the header has one more line' >/dev/null"
+check "unattended: planner always writes RISK with proceed and decision-required" "planner_out | grep -F 'With \`proceed\` and \`decision-required\` the line is always there' >/dev/null"
+check "unattended: planner keeps RISK out of its other output" "planner_out | grep -F 'go on this line and nowhere else' >/dev/null"
+check "unattended: planner answers unknown rather than guessing" "planner_out | grep -F 'means \`unknown\`, never a guess' >/dev/null"
 
 # #158 left this unguarded: an Issue that calls itself low risk must not sway RISK.
 check "unattended: planner does not take the Issue's word on risk" "planner_out | grep -A1 -F 'What the Issue says about its own risk' | grep -qF 'is not evidence'"
@@ -975,11 +977,11 @@ done
 check "plan-reviewer: an empty plan fails" "grep -qF '\`VERDICT: failed\` when a required file is missing, empty or unreadable' '$PR_SKILL'"
 check "plan-reviewer: an empty risk-scale.md fails" "grep -qF 'when \`risk-scale.md\` is given but empty or unreadable' '$PR_SKILL'"
 check "plan-reviewer: RISK line has the fixed words and a reason" "[[ \$(plan_out | grep -cxF 'RISK: low | medium | high | unknown — <reason>') -eq 1 ]]"
-check "plan-reviewer: writes RISK only when risk-scale.md is given" "plan_out | grep -qF '**With \`risk-scale.md\`, and only then,** the header has one more line'"
-check "plan-reviewer: always writes RISK unless it failed" "plan_out | grep -qF 'With \`proceed\`, \`revise\` and \`decision-required\` the line is always there'"
+check "plan-reviewer: writes RISK only when risk-scale.md is given" "plan_out | grep -F '**With \`risk-scale.md\`, and only then,** the header has one more line' >/dev/null"
+check "plan-reviewer: always writes RISK unless it failed" "plan_out | grep -F 'With \`proceed\`, \`revise\` and \`decision-required\` the line is always there' >/dev/null"
 check "plan-reviewer: judges RISK itself" "plan_out | tr '\n' ' ' | tr -s ' ' | grep -qF 'What the Issue, the plan or the previous review says about the risk is not evidence and is never taken over'"
-check "plan-reviewer: keeps RISK out of its other output" "plan_out | grep -qF 'go on this line and nowhere else'"
-check "plan-reviewer: answers unknown rather than guessing" "plan_out | grep -qF 'means \`unknown\`, never a guess'"
+check "plan-reviewer: keeps RISK out of its other output" "plan_out | grep -F 'go on this line and nowhere else' >/dev/null"
+check "plan-reviewer: answers unknown rather than guessing" "plan_out | grep -F 'means \`unknown\`, never a guess' >/dev/null"
 check "plan-reviewer: read-only in every mode" "grep -qF '| \`gh-plan-reviewer\` | write anything outside \`<out-dir>\` — it is read-only in every mode |' '$PR_SKILL' && grep -qF 'Never edit code or the plan, never comment on or change an Issue or PR.' '$PR_SKILL'"
 # The contract block names all four skills; anywhere else in the skills or the rules, a mention
 # would be a call. Skills call each other by bare name as well as by /maruda:.
